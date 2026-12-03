@@ -127,6 +127,11 @@ class DownloadItemsCacheSettings(BaseSettings):
 
     cache_key: str = "admin:download_items:cache"
     ttl_seconds: int = 3600
+    stale_key: str = "admin:download_items:cache:stale"
+    stale_ttl_seconds: int = 7 * 24 * 3600
+    lock_key: str = "admin:download_items:lock"
+    lock_ttl_seconds: int = 30 * 60
+    refresh_check_minutes: int = 5
 
 
 flaresolverr_settings = FlareSolverrSettings()
