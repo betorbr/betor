@@ -220,4 +220,4 @@ scrapyd-eggs/
 torrents/
 
 # tlc plan implement
-.spec/
+.specs/
