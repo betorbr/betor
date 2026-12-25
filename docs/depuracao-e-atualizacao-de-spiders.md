@@ -382,6 +382,81 @@ rajada (segurar o ritmo com `-s CONCURRENT_REQUESTS=1 -s DOWNLOAD_DELAY=2` deu o
 mesmo resultado). Para validar **seletor**, prefira uma única URL de item; use
 `-d 2` quando quiser ver o fluxo listagem → item funcionando ponta a ponta.
 
+Outro exemplo real (home do starck): `scrapy parse "https://starckfilmes-v37.com"
+--noitems` devolve os links no formato `/catalog/<slug>-<data>`, que é o que o
+`parse_page` do starck tem de aceitar.
+
+#### Paginação: o `page_url` do provider casa com o site?
+
+O `ProviderSpider.start()` monta cada página como
+`provider.get_page_url(page_n)`, ou seja, o template `page_url` do provider. Se
+o site muda o formato da paginação, o spider "funciona" mas sempre busca a mesma
+coisa (ou uma página de erro). A auditoria inteira:
+
+```bash
+poetry run python - <<'PY' > /tmp/pages.txt
+from betor.providers import PROVIDERS
+
+for provider in PROVIDERS:
+    print(provider.slug, provider.get_page_url(2))
+PY
+cat /tmp/pages.txt
+```
+
+Saída real:
+
+```
+comando-torrents https://comando1.com//page/2/
+bludv https://bludv4.com/page/2/
+torrent-dos-filmes https://torrentdosfilmes-v2.xyz/page/2/?s
+starck-filmes https://starckfilmes-v37.com/page/2/
+rede-torrent https://redestorrents.com/pagina/2/
+sem-torrent https://semtorrent.com/2/
+hdrtorrents https://hdrtorrents.net/pagina/2/
+```
+
+E cada página 2 aberta de verdade, contando os links que ela gera:
+
+```bash
+while read -r slug url; do
+    out=$(poetry run scrapy parse "$url" --noitems -L ERROR 2>&1)
+    n=$(printf '%s' "$out" | grep -c "<GET ")
+    printf '%-20s %-42s %2s links\n' "$slug" "$url" "$n"
+done < /tmp/pages.txt
+```
+
+Saída real:
+
+```
+comando-torrents     https://comando1.com//page/2/              12 links
+bludv                https://bludv4.com/page/2/                  0 links
+torrent-dos-filmes   https://torrentdosfilmes-v2.xyz/page/2/?s  16 links
+starck-filmes        https://starckfilmes-v37.com/page/2/       32 links
+rede-torrent         https://redestorrents.com/pagina/2/        20 links
+sem-torrent          https://semtorrent.com/2/                   0 links
+hdrtorrents          https://hdrtorrents.net/pagina/2/          20 links
+```
+
+Achados que só aparecem com essa checagem:
+
+- `0 links` é suspeito, mas tem duas causas diferentes. No `bludv` é tema novo
+    (3.2). No `sem-torrent`, a URL está **errada**: `{base_url}/{page}/` devolve
+    uma página 404 (título `Página Não Encontrada - Erro 404`, ~12 KB) com
+    **status 200** — então o `parse` cai no `parse_item` e "parseia" o erro. A
+    paginação real do site é `https://semtorrent.com/pagina/2/`, que devolve 20
+    links. Ou seja: o template `page_url` do provider precisa ser
+    `"{base_url}/pagina/{page}/"`.
+- `//` duplicado: `comando-torrents` tem `base_url` terminando em `/`
+    (`https://comando1.com/`) e template `{base_url}/page/{page}/`, gerando
+    `https://comando1.com//page/2/`. O servidor tolera (12 links), mas é sinal de
+    template inconsistente — prefira `base_url` sem barra final.
+- **Soft 404 existe**: status `200` não significa página válida. Confira o
+    `<title>` antes de concluir que o seletor está certo (e lembre que
+    `HTTPCACHE_IGNORE_HTTP_CODES` só ignora `500`).
+- Validação cruzada útil: rode a mesma checagem logo depois de trocar o
+    domínio (2.2). Foi assim que deu para confirmar `starckfilmes-v37.com` (32
+    links) e desmentir que `bludv4.com` era só troca de URL.
+
 #### Opções que importam
 
 | Flag | Uso |
@@ -459,5 +534,7 @@ _(pendente)_
 1. **O domínio mudou?** Rode a varredura de 2.1. Se sim, é troca de URL (2.2).
 2. **O HTML mudou?** Rode `scrapy parse` na página de item e na de listagem
     (3.2): item parcial ou `# Requests: []` = seletor, não domínio.
-3. **O egg é o atual?** Confira que o deploy de 3.7 foi feito depois do último
+3. **A paginação casa?** `provider.get_page_url(2)` devolve links? Rode a
+    auditoria de 3.2. Página 404 com status 200 cai no `parse_item` em silêncio.
+4. **O egg é o atual?** Confira que o deploy de 3.7 foi feito depois do último
     commit que mexeu em `betor_scrapy/`.
