@@ -25,6 +25,13 @@ from .tmdb_trending_api import (
     TMDBTrendingResponse,
     TMDBTrendingResponseResultTitle,
 )
+from .torrent_stats_api import (
+    TorrentStatsAPI,
+    TorrentStatsFile,
+    TorrentStatsTask,
+    TorrentStatsTorrentDetail,
+    TorrentStatsTrackerStats,
+)
 
 __all__ = [
     "IMDbSuggestionAPI",
@@ -44,6 +51,11 @@ __all__ = [
     "ITMDBAPIError",
     "ITMDBItemResponse",
     "ITMDBSearchItemResponse",
+    "TorrentStatsAPI",
+    "TorrentStatsFile",
+    "TorrentStatsTask",
+    "TorrentStatsTorrentDetail",
+    "TorrentStatsTrackerStats",
     "TMDBTrendingAPI",
     "TMDBTrendingAPIError",
     "TMDBTrendingResponse",
