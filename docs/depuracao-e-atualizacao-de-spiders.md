@@ -8,6 +8,11 @@ mudou de domínio, etc.).
 > (rodado pelo menos uma vez). Quando um comando exigir contexto (stack no ar,
 > `.env` preenchido, egg publicado), o requisito vem logo acima dele.
 
+> Este guia é a base da skill **`provider-scan`** (`.agents/skills/provider-scan/`),
+> que empacota esses comandos em scripts. Para uma varredura de todos os
+> providers:
+> `poetry run python .agents/skills/provider-scan/scripts/scan.py`
+
 ---
 
 ## 1. Contexto: como o scraping funciona no BeTor
@@ -467,7 +472,7 @@ Achados que só aparecem com essa checagem:
 | `-c CALLBACK` | força outro callback (ex.: `-c parse_item`) |
 | `-a deep=1` / `-a q=...` | argumentos do spider (`ProviderSpider`) |
 | `--pipelines` | passa o item pelas pipelines (escreve no MongoDB — cuidado) |
-| `-O arquivo:json` | salva os itens em arquivo em vez de só imprimir |
+| `-O arquivo:json` | **não funciona aqui**: o arquivo sai `[]` mesmo com itens impressos na tela |
 | `-s HTTPCACHE_ENABLED=0` | ignora o cache do Redis e baixa de novo |
 | `-L INFO` | reduz o barulho do log (default `DEBUG`) |
 
