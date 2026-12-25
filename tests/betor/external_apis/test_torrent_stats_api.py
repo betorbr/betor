@@ -86,8 +86,10 @@ class TestGetTorrent:
             "httpx.AsyncClient.get", return_value=build_response(DETAIL)
         ) as get_mock:
             await api.get_torrent(INFO_HASH)
+            await api.get_torrent(INFO_HASH, record_hit=False)
 
-        assert ("record_hit", "true") in get_mock.call_args.kwargs["params"]
+        assert ("record_hit", "true") in get_mock.call_args_list[0].kwargs["params"]
+        assert ("record_hit", "false") in get_mock.call_args_list[1].kwargs["params"]
 
     @pytest.mark.parametrize("status_code", [404, 500, 503])
     @pytest.mark.asyncio
