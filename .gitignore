@@ -218,3 +218,6 @@ scrapyd-eggs/
 # local tests
 /test_*
 torrents/
+
+# tlc plan implement
+.spec/
