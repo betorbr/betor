@@ -1,6 +1,5 @@
 import asyncio
 import logging
-from datetime import UTC, datetime
 from typing import Optional
 
 from celery import Task
@@ -8,15 +7,15 @@ from celery import Task
 from betor.databases.mongodb import get_mongodb_client
 from betor.databases.redis import get_redis_client
 from betor.entities import TorrentInfo
-from betor.exceptions import TorrentMetadataTimeout, TorrentTrackersInfoNotFound
+from betor.exceptions import TorrentMetadataNotAvailable, TorrentStatsAPIError
 from betor.services import (
     AddJobResultsService,
     ProcessRawItemService,
+    SyncItemTorrentInfoService,
     UpdateItemEpisodesInfoService,
     UpdateItemLanguagesInfoService,
-    UpdateItemTorrentInfoService,
-    UpdateItemTorrentTrackersInfoService,
 )
+from betor.settings import torrent_stats_settings
 
 from .app import celery_app
 
@@ -27,6 +26,8 @@ class BetorCeleryTask(Task):
     abstract = True
 
     def after_return(self, status, retval, task_id, args, kwargs: dict, einfo):
+        if status not in ("SUCCESS", "FAILURE"):
+            return
         job_monitor_id = kwargs.get("job_monitor_id")
         job_index = kwargs.get("job_index")
         if job_monitor_id and job_index:
@@ -57,25 +58,20 @@ def _process_raw_item(
     return result
 
 
-def _update_item_torrent_info(magnet_uri: str, **kwargs):
+def _sync_item_torrent_info(self, magnet_uri: str, **kwargs):
     mongodb_client = get_mongodb_client()
-    service = UpdateItemTorrentInfoService(mongodb_client)
+    service = SyncItemTorrentInfoService(mongodb_client)
     try:
-        return asyncio.run(service.update(magnet_uri))
-    except TorrentMetadataTimeout:
-        try:
-            asyncio.run(
-                service.items_repository.record_torrent_failure(
-                    magnet_uri,
-                    {
-                        "occurred_at": datetime.now(UTC),
-                        "failure_point": "update_item_torrent_info",
-                    },
-                )
-            )
-        except Exception:
-            logger.exception("Could not record torrent info failure")
-        raise
+        result = asyncio.run(service.sync(magnet_uri))
+        if result["status"] == "complete":
+            return result
+        if self.request.retries < self.max_retries:
+            raise self.retry(countdown=torrent_stats_settings.sync_retry_delay_seconds)
+        if result["status"] == "failed":
+            asyncio.run(service.record_failure(magnet_uri))
+        raise TorrentMetadataNotAvailable(
+            f"Torrent metadata is not available for {magnet_uri}"
+        )
     finally:
         mongodb_client.close()
 
@@ -105,29 +101,6 @@ def _update_item_episodes_info(
     return result
 
 
-def _update_item_torrent_trackers_info(magnet_uri: str, **kwargs):
-    mongodb_client = get_mongodb_client()
-    service = UpdateItemTorrentTrackersInfoService(mongodb_client)
-    try:
-        return asyncio.run(service.update(magnet_uri))
-    except TorrentTrackersInfoNotFound:
-        try:
-            asyncio.run(
-                service.items_repository.record_torrent_failure(
-                    magnet_uri,
-                    {
-                        "occurred_at": datetime.now(UTC),
-                        "failure_point": "update_item_torrent_trackers_info",
-                    },
-                )
-            )
-        except Exception:
-            logger.exception("Could not record torrent trackers failure")
-        raise
-    finally:
-        mongodb_client.close()
-
-
 def _admin_bulk_update_item(item_id: str, **kwargs):
     """
     Admin maintenance task dispatcher for a single item during bulk updates.
@@ -152,11 +125,15 @@ process_raw_item: Task = celery_app.task(
     autoretry_for=(Exception,),
     retry_kwargs={"max_retries": 3},
 )
-update_item_torrent_info: Task = celery_app.task(
-    _update_item_torrent_info,
+sync_item_torrent_info: Task = celery_app.task(
+    _sync_item_torrent_info,
     base=BetorCeleryTask,
-    name="update_item_torrent_info",
-    soft_time_limit=(5 * 60),
+    name="sync_item_torrent_info",
+    bind=True,
+    soft_time_limit=(2 * 60),
+    max_retries=(torrent_stats_settings.sync_max_attempts - 1),
+    default_retry_delay=torrent_stats_settings.sync_retry_delay_seconds,
+    autoretry_for=(TorrentStatsAPIError,),
 )
 update_item_languages_info: Task = celery_app.task(
     _update_item_languages_info,
@@ -167,11 +144,6 @@ update_item_episodes_info = celery_app.task(
     _update_item_episodes_info,
     base=BetorCeleryTask,
     name="update_item_episodes_info",
-)
-update_item_torrent_trackers_info = celery_app.task(
-    _update_item_torrent_trackers_info,
-    base=BetorCeleryTask,
-    name="update_item_torrent_trackers_info",
 )
 admin_bulk_update_item = celery_app.task(
     _admin_bulk_update_item,

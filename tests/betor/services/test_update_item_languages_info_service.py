@@ -3,7 +3,7 @@ from unittest import mock
 import motor.motor_asyncio
 import pytest
 
-from betor.entities import Item, RawItem
+from betor.entities import Item, LanguagesInfo, RawItem
 from betor.services import UpdateItemLanguagesInfoService
 from betor.types import Languages
 
@@ -19,6 +19,34 @@ def update_item_languages_info_service(mongodb_client_mock):
 
 
 class TestDeterminesLanguagesInfo:
+    @pytest.mark.parametrize(
+        ("item", "raw_item"),
+        [
+            (
+                {
+                    "torrent_name": "Big Buck Bunny",
+                    "torrent_files": ["Dublado/Big.Buck.Bunny.1080p.mkv"],
+                },
+                {"title": "Big Buck Bunny", "languages": ["pt"]},
+            ),
+        ],
+        indirect=["item", "raw_item"],
+    )
+    @pytest.mark.asyncio
+    async def test_folder_token_detects_dublado(
+        self,
+        item: Item,
+        raw_item: RawItem,
+        update_item_languages_info_service: UpdateItemLanguagesInfoService,
+    ):
+        languages_info = (
+            await update_item_languages_info_service.determines_languages_info(
+                item, raw_item
+            )
+        )
+
+        assert languages_info == LanguagesInfo(languages=["pt-BR"])
+
     @pytest.mark.parametrize(
         (
             "item",

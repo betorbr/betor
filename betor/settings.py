@@ -45,15 +45,6 @@ class ScrapydSettings(BaseSettings):
     base_url: str = "http://localhost:6800"
 
 
-class LibtorrentSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env", env_prefix="libtorrent_", extra="allow"
-    )
-
-    listen_interfaces: str = "0.0.0.0:6881"
-    metadata_timeout: int = 5 * 60
-
-
 class SearchJobMonitorSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env", env_prefix="search_job_monitor_", extra="allow"
@@ -76,23 +67,21 @@ class StoreTorrentFileSettings(BaseSettings):
         env_file=".env", env_prefix="store_torrent_file_", extra="allow"
     )
 
-    save_url: Optional[str] = None
     public_download_base_url: Optional[str] = None
 
-    @property
-    def enabled(self) -> bool:
-        return self.save_url is not None
 
-
-class ITorrentSettings(BaseSettings):
+class TorrentStatsSettings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_prefix="itorrent_", extra="allow"
+        env_file=".env", env_prefix="torrent_stats_", extra="allow"
     )
 
-    upload_enabled: bool = True
-    download_enabled: bool = True
-    autoupload_url: str = "https://itorrents.net/upload.php"
-    public_download_base_url: str = "https://itorrents.net/torrent"
+    base_url: str = "https://torrent-stats.dgls.me"
+    timeout: int = 30
+    record_hit: bool = True
+    send_magnet_trackers: bool = True
+    max_trackers: Optional[int] = None
+    sync_max_attempts: int = 10
+    sync_retry_delay_seconds: int = 30
 
 
 class DownloadItemsStoreSettings(BaseSettings):
@@ -134,11 +123,10 @@ database_mongodb_settings = DatabaseMongoDBSettings()
 database_redis_settings = DatabaseRedisSettings()
 celery_settings = CelerySettings()
 scrapyd_settings = ScrapydSettings()
-libtorrent_settings = LibtorrentSettings()
 search_job_monitor_settings = SearchJobMonitorSettings()
 itmdb_api_settings = ITMDBApiSettings()
 store_torrent_file_settings = StoreTorrentFileSettings()
-itorrent_settings = ITorrentSettings()
+torrent_stats_settings = TorrentStatsSettings()
 influx_db_stats_collector_settings = InfluxDBStatsCollectorSettings()
 download_items_store_settings = DownloadItemsStoreSettings()
 download_items_cache_settings = DownloadItemsCacheSettings()
