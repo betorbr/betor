@@ -178,11 +178,7 @@ por tracker via HTTP.
 
 O BeTor usa a **instância pública do projeto**, em
 [torrent-stats.dgls.me](https://torrent-stats.dgls.me/docs). Outra instância (self-host, ou uma
-segunda pública) entra apenas trocando `TORRENT_STATS_BASE_URL` - o código não tem caminho
-alternativo nem fallback de instância.
-
-A chamada acontece só em tarefas do Celery. A leitura de items, busca e catálogo continua batendo só
-no MongoDB: nenhum endpoint da API chama o torrent-stats.
+segunda pública) entra apenas trocando `TORRENT_STATS_BASE_URL`.
 
 | Variável | Default | Descrição |
 |---|---|---|
