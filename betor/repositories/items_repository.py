@@ -4,7 +4,7 @@ import logging
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
 from time import perf_counter
-from typing import Dict, List, Optional, Sequence, cast
+from typing import Any, Dict, List, Optional, Sequence, cast
 
 import motor.motor_asyncio
 from bson.errors import InvalidId
@@ -15,8 +15,6 @@ from betor.entities import (
     Item,
     LanguagesInfo,
     TorrentFailure,
-    TorrentInfo,
-    TorrentTrackersInfo,
 )
 from betor.enums import ItemType
 from betor.settings import database_mongodb_settings
@@ -56,7 +54,8 @@ class ItemsRepository:
                 "torrent_num_seeds",
                 "torrent_files",
                 "download_path",
-                "itorrent_uploaded_at",
+                "download_url",
+                "torrent_stats_synced_at",
                 "languages",
                 "torrent_failure_history",
                 "torrent_failure_days",
@@ -90,7 +89,8 @@ class ItemsRepository:
             torrent_files=result.get("torrent_files"),
             torrent_size=result.get("torrent_size"),
             download_path=result.get("download_path"),
-            itorrent_uploaded_at=result.get("itorrent_uploaded_at"),
+            download_url=result.get("download_url"),
+            torrent_stats_synced_at=result.get("torrent_stats_synced_at"),
             torrent_num_peers=result.get("torrent_num_peers"),
             torrent_num_seeds=result.get("torrent_num_seeds"),
             languages=result.get("languages", []),
@@ -188,7 +188,7 @@ class ItemsRepository:
             },
         )
 
-    async def update_torrent_info(self, magnet_uri: str, torrent_info: TorrentInfo):
+    async def update_torrent_info(self, magnet_uri: str, torrent_info: Dict[str, Any]):
         await self.collection.update_many(
             {
                 "magnet_uri": magnet_uri,
@@ -295,30 +295,71 @@ class ItemsRepository:
             },
         )
 
-    async def update_torrent_trackers_info(
-        self, magnet_uri: str, torrent_trackers_info: TorrentTrackersInfo
-    ):
-        await self.collection.update_many(
-            {
-                "magnet_uri": magnet_uri,
-            },
-            {
-                "$set": {
-                    **torrent_trackers_info,
-                    ItemsRepository.UPDATED_AT_FIELD: datetime.now(),
-                }
-            },
-        )
-
     def _build_torrent_health_pipeline(
-        self, now: datetime, append_failure: Optional[TorrentFailure] = None
+        self,
+        now: datetime,
+        append_failure: Optional[TorrentFailure] = None,
+        clear_failures: bool = False,
     ) -> List[Dict]:
+        if clear_failures:
+            return [
+                {
+                    "$set": {
+                        "torrent_failure_history": [],
+                        "torrent_failure_days": 0,
+                        "torrent_is_dying": False,
+                        "torrent_is_dead": False,
+                        ItemsRepository.UPDATED_AT_FIELD: now,
+                    }
+                }
+            ]
+
         history_input: Dict = {"$ifNull": ["$torrent_failure_history", []]}
         if append_failure is not None:
+            failure_day = append_failure["occurred_at"].strftime("%Y-%m-%d")
+            already_recorded_today = {
+                "$anyElementTrue": [
+                    {
+                        "$map": {
+                            "input": history_input,
+                            "as": "failure",
+                            "in": {
+                                "$cond": [
+                                    {
+                                        "$eq": [
+                                            {"$type": "$$failure.occurred_at"},
+                                            "date",
+                                        ]
+                                    },
+                                    {
+                                        "$eq": [
+                                            {
+                                                "$dateToString": {
+                                                    "format": "%Y-%m-%d",
+                                                    "date": "$$failure.occurred_at",
+                                                    "timezone": "UTC",
+                                                }
+                                            },
+                                            failure_day,
+                                        ]
+                                    },
+                                    False,
+                                ]
+                            },
+                        }
+                    }
+                ]
+            }
             history_input = {
-                "$concatArrays": [
+                "$cond": [
+                    already_recorded_today,
                     history_input,
-                    [append_failure],
+                    {
+                        "$concatArrays": [
+                            history_input,
+                            [append_failure],
+                        ]
+                    },
                 ]
             }
 
@@ -373,11 +414,13 @@ class ItemsRepository:
             },
         ]
 
-    async def maintain_torrent_health(self, magnet_uri: str):
+    async def maintain_torrent_health(
+        self, magnet_uri: str, clear_failures: bool = False
+    ):
         now = ItemsRepository._utc_now()
         await self.collection.update_many(
             {"magnet_uri": magnet_uri},
-            self._build_torrent_health_pipeline(now),
+            self._build_torrent_health_pipeline(now, clear_failures=clear_failures),
         )
 
     async def record_torrent_failure(self, magnet_uri: str, failure: TorrentFailure):
