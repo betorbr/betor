@@ -63,7 +63,7 @@ class TestCalculateHash:
                 Item,
                 {
                     **base,
-                    "download_url": "https://torrent-stats-s3.dgls.me/torrents/a.torrent",
+                    "torrent_stats_download_url": "https://torrent-stats-s3.dgls.me/torrents/a.torrent",
                     "torrent_stats_synced_at": datetime(2026, 12, 25, 10, 0, 0),
                 },
             )
@@ -73,7 +73,7 @@ class TestCalculateHash:
                 Item,
                 {
                     **base,
-                    "download_url": "https://torrent-stats-s3.dgls.me/torrents/b.torrent",
+                    "torrent_stats_download_url": "https://torrent-stats-s3.dgls.me/torrents/b.torrent",
                     "torrent_stats_synced_at": datetime(2026, 12, 26, 10, 0, 0),
                 },
             )

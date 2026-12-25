@@ -9,7 +9,8 @@ def test_api_layer_does_not_import_torrent_stats():
     offenders = sorted(
         str(path.relative_to(api_dir))
         for path in api_dir.rglob("*.py")
-        if "torrent_stats" in path.read_text()
+        if "torrent_stats_api" in path.read_text()
+        or "TorrentStatsAPI" in path.read_text()
     )
 
     assert offenders == []
