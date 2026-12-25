@@ -101,9 +101,19 @@ o site está no ar no domínio novo.
 
 ### 2.1 Descobrir o domínio novo
 
-O FlareSolverr resolve o desafio Cloudflare e devolve em `solution.url` a URL
-**final, depois dos redirects**. Se o `request.get` do domínio antigo retorna
-outra URL, o provider mudou de endereço.
+O FlareSolverr resolve o desafio Cloudflare e devolve duas informações úteis no
+`solution`:
+
+| Campo | Serve para |
+|---|---|
+| `solution.url` | URL **final, depois dos redirects** → `base_url` |
+| `solution.cookies[]` onde `name == "cf_clearance"` | campo `domain` desse cookie → `cf_clearance_domain` |
+
+Não vem em `solution.headers`: nos testes feitos com a instância do `.env`,
+`headers` voltou vazio (`set-cookie` não é exposto). Os cookies são a fonte de
+verdade — e é exatamente deles que
+`CloudflareDownloaderResponseMiddleware` lê (`cookie["domain"]` vira a chave do
+Redis).
 
 Requisitos:
 
@@ -112,14 +122,15 @@ Requisitos:
 - Instância no ar: `curl -s "$FLARESOLVERR_BASE_URL/"` deve responder
     `{"msg": "FlareSolverr is ready!", ...}`.
 
-Um provider:
+Um provider (URL final e domínio do `cf_clearance`):
 
 ```bash
 FS=$(grep '^FLARESOLVERR_BASE_URL' .env | cut -d= -f2-)
 curl -s -X POST "$FS/v1" -H 'Content-Type: application/json' \
     -d '{"cmd":"request.get","url":"https://bludvfilmes2.xyz","maxTimeout":60000}' \
-    | jq -r '.solution.url'
-# => https://bludv4.com/
+    | jq -r '.solution | "url: \(.url)\ncf_clearance_domain: \([.cookies[] | select(.name == "cf_clearance") | .domain] | join(", ") | if . == "" then "(ausente)" else . end)"'
+# => url: https://bludv4.com/
+# => cf_clearance_domain: (ausente)
 ```
 
 Todos os providers de uma vez (lê `PROVIDERS`, então nunca fica desatualizado):
@@ -143,28 +154,49 @@ for provider in PROVIDERS:
         data = response.json()
         solution = data.get("solution") or {}
         final_url = solution.get("url") or data.get("message")
-        print(f"{provider.slug:<20} {provider.base_url:<35} -> {final_url}")
+        cf_domains = [
+            cookie["domain"]
+            for cookie in solution.get("cookies") or []
+            if cookie.get("name") == "cf_clearance"
+        ]
+        cf = ", ".join(cf_domains) or "-"
+        current = provider.cf_clearance_domain or "-"
+        note = "ok" if cf == "-" or current == cf else f"DIVERGE (provider={current})"
+        print(f"{provider.slug:<20} {provider.base_url:<35} {final_url:<35} cf={cf:<20} {note}")
     except Exception as e:
-        print(f"{provider.slug:<20} {provider.base_url:<35} -> ERRO {e}")
+        print(f"{provider.slug:<20} {provider.base_url:<35} ERRO {e}")
 PY
 ```
 
-Saída esperada (exemplo real):
+Saída real (varredura completa):
 
 ```
 FlareSolverr: https://flaresolverr.betor.top
-comando-torrents     https://comando1.com/               -> https://comando1.com/
-bludv                https://bludvfilmes2.xyz            -> https://bludv4.com/
-starck-filmes        https://starckfilmes-v35.com        -> https://starckfilmes-v37.com/
+comando-torrents     https://comando1.com/               https://comando1.com/               cf=-                    ok
+bludv                https://bludv4.com                  https://bludv4.com/                 cf=-                    ok
+torrent-dos-filmes   https://torrentdosfilmes-v2.xyz/?s  https://torrentdosfilmes-v2.xyz/?s  cf=.torrentdosfilmes-v2.xyz DIVERGE (provider=-)
+starck-filmes        https://starckfilmes-v37.com        https://starckfilmes-v37.com/       cf=-                    ok
+rede-torrent         https://redestorrents.com           https://redestorrents.com/          cf=-                    ok
+sem-torrent          https://semtorrent.com              https://semtorrent.com/             cf=-                    ok
+hdrtorrents          https://hdrtorrents.net             https://hdrtorrents.net/            cf=-                    ok
 ```
 
 Leitura do resultado:
 
 | Saída | Significado |
 |---|---|
-| URL igual à de entrada | domínio em dia |
+| URL igual à de entrada e `cf` igual ao provider | em dia |
 | URL diferente | domínio novo → aplicar 2.2 |
+| `cf` diferente do provider | `cf_clearance_domain` errado/ausente → aplicar 2.2 |
+| `cf=-` (sem cookie) | o FlareSolverr não passou por desafio nesta chamada, então **não há valor para descobrir**; nada a mudar |
 | `message`/`ERRO` de timeout, ou `Challenge not detected` ausente | problema de Cloudflare/FlareSolverr, não de domínio (ver 3.4) |
+
+O caso `torrent-dos-filmes` da tabela acima é real e mostra as duas leituras: o
+domínio está em dia, mas o site devolve cookie `cf_clearance` de domínio
+`.torrentdosfilmes-v2.xyz` enquanto o provider não declara
+`cf_clearance_domain` — ou seja, ele nunca tenta a via "clearance em cache" e
+sempre passa pelo FlareSolverr. Declarar o campo (ou não) é decisão de produto;
+o script só acusa a divergência.
 
 ### 2.2 Aplicar a troca em `betor/providers/<slug>.py`
 
@@ -174,8 +206,10 @@ Três campos, e só eles — o resto do provider não muda:
 2. **`append_domains`** → adicionar o host **antigo**, sem scheme e sem barra
     final (é `netloc`, não URL). Nunca remover os anteriores: o histórico de
     domínios é o que mantém `allowed_domains` e os links antigos funcionando.
-3. **`cf_clearance_domain`** → `.<host novo>` (com ponto na frente), quando o
-    provider usa Cloudflare. Se o provider não tem esse campo, não invente.
+3. **`cf_clearance_domain`** → o `domain` do cookie `cf_clearance` descoberto
+    em 2.1 (ex.: `.bludv4.com`, **com** o ponto inicial quando o cookie vem
+    assim). Não inventar `.<host>`: se a varredura não devolveu cookie, não há
+    valor para descobrir — mantenha o que já está no provider.
 
 Se `page_url`, `search_url` ou `search_page_url` **hardcodam** o domínio em vez
 de usar `{base_url}` (ex.: `torrent_dos_filmes`), eles também precisam ser
@@ -212,9 +246,15 @@ bludv = Provider(
         "bludvfilmes1.xyz",
         "bludvfilmes2.xyz",  # 2. antigo, sem scheme
     ],
-    cf_clearance_domain=".bludv4.com",  # 3. domínio novo
+    cf_clearance_domain=".bludv4.com",  # 3. descoberto em 2.1
 )
 ```
+
+O exemplo acima é o valor **descoberto**, não o esperado: em alguns momentos a
+instância responde `Challenge not detected!` e não há cookie `cf_clearance` para
+ler (foi o que aconteceu com o `bludv4.com` na primeira varredura). Nesse caso, o
+valor continua sendo o padrão `.<host novo>` até uma varredura que devolva o
+cookie; o que **não** pode é ficar apontando para o domínio antigo.
 
 ### 2.3 Verificar depois da troca
 
@@ -230,8 +270,13 @@ bludv = Provider(
     `https://bludvfilmes2.xyz/`. `Provider.domains` faz
     `urlparse(base_url).netloc` + `append_domains` e isso alimenta
     `allowed_domains` do spider.
-- `cf_clearance_domain` tem ponto inicial (`.bludv4.com`) e é por domínio: o
-    `cf_clearance` salvo no Redis sob o domínio antigo não vale para o novo.
+- `cf_clearance_domain` **é a chave do Redis** (`flaresolverr:cf_clearance:{domain}`),
+    não um rótulo: `CloudflareDownloaderResponseMiddleware` grava com
+    `cookie["domain"]` e `get_cf_clearance_session()` busca com o valor do
+    provider. Se não bater **exatamente** (ponto inicial incluso, `.bludv4.com`
+    vs `bludv4.com`), o `cf_clearance` existe mas nunca é usado e o spider cai
+    sempre no FlareSolverr — mais lento, e `cf_downloader/solved_with_cf_clearance`
+    fica em zero nos stats.
 - Trocar o `base_url` **invalida o cache HTTP** do domínio (chave por URL), o que
     é desejado: você quer o HTML novo.
 - O slug (`bludv`) **não muda** com a troca de domínio — ele é contrato público
@@ -270,8 +315,8 @@ _(pendente)_
 
 ### 3.4 Cloudflare / FlareSolverr
 
-- Verificação de saúde da instância e descoberta de domínio (via
-    `solution.url`): seção **2.1**.
+- Verificação de saúde da instância, descoberta de domínio via `solution.url` e
+    de `cf_clearance_domain` via `solution.cookies[]`: seção **2.1**.
 
 _(pendente: sessions.list / sessions.create / limpeza de `cf_clearance` no Redis)_
 
