@@ -27,9 +27,8 @@ A API do Betor foi desenvolvida utilizando FastAPI, e a documentação dos endpo
 |-------------------------------|-----------------------|-----------------------------------------------------------------------|---------------------------------------------------------------------------|
 | **Betor API**                 | Python + FastAPI      | Orquestra raspagens, consulta items e acompanha status de tarefas     | MongoDB, Redis Cache, ScrapyD, Betor Items Queue (Celery API)             |
 | **Betor ScrapyD**             | ScrapyD               | Executa e gerencia spiders remotamente                                | FlareSolverr (HTTP), MongoDB, Redis Cache, Redis Lock, Betor Items Queue  |
-| **Betor Worker Items**        | Celery Worker         | Processa raw items em items enriquecidos                              | Consome Betor Items Queue, atualiza MongoDB, determina IMDb/TMDB          |
+| **Betor Worker Items**        | Celery Worker         | Processa raw items e sincroniza os dados de torrent via torrent-stats  | Consome Betor Items Queue, atualiza MongoDB, chama o torrent-stats, determina IMDb/TMDB |
 | **Betor Worker API Requests** | Celery Worker         | Consulta APIs externas                                                | Consome Betor API Requests Queue, faz requisições para API externas       |
-| **Betor Worker Torrents**     | Celery Worker         | Consulta metadados de torrents e atualiza items                       | Consome Betor Torrent Queue, atualiza MongoDB                             |
 
 ## Executando com Docker
 
@@ -45,7 +44,7 @@ Para subir a stack completa do BeTor utilizando Docker, você pode utilizar um a
 #### Opcionais:
 - **InfluxDB e Grafana**: Para coleta e visualização de métricas de monitoramento.
 - **Mongo Express**: Interface web para gerenciamento do MongoDB.
-- **Nginx**: Servidor web estático para disponibilizar arquivos de torrents e dados estáticos baixados.
+- **Nginx**: Servidor web estático para disponibilizar os `.torrent` legados (itens antigos, gravados antes da v2) e os dumps de itens baixados.
 
 ### Exemplo de `docker-compose.yml`
 
@@ -96,6 +95,7 @@ services:
             - BETOR_CELERY_BROKER_URL=redis://redis:6379/1
             - SCRAPYD_BASE_URL=http://scrapyd:6800
             - FLARESOLVERR_BASE_URL=http://flaresolverr:8191
+            - TORRENT_STATS_BASE_URL=https://torrent-stats.dgls.me
 
     celery-worker-api-requests:
         image: ghcr.io/dougppaz/betor:latest
@@ -110,26 +110,6 @@ services:
             - BETOR_CELERY_BROKER_URL=redis://redis:6379/1
             - SCRAPYD_BASE_URL=http://scrapyd:6800
             - FLARESOLVERR_BASE_URL=http://flaresolverr:8191
-
-    celery-worker-torrents:
-        image: ghcr.io/dougppaz/betor:latest
-        command: ["celery", "-A", "betor.celery.app", "worker", "-Q", "torrents"]
-        depends_on:
-            redis:
-                condition: service_healthy
-        environment:
-            - DATABASE_MONGO_DB_CONNECTION_URI=mongodb://betor:betor@mongodb:27017
-            - DATABASE_REDIS_URL=redis://redis:6379/0
-            - BETOR_CELERY_BACKEND_URL=redis://redis:6379/1
-            - BETOR_CELERY_BROKER_URL=redis://redis:6379/1
-            - SCRAPYD_BASE_URL=http://scrapyd:6800
-            - FLARESOLVERR_BASE_URL=http://flaresolverr:8191
-            - STORE_TORRENT_FILE_SAVE_URL=local:///torrents
-            - STORE_TORRENT_FILE_PUBLIC_DOWNLOAD_BASE_URL=http://localhost:8001/torrents
-        volumes:
-            - torrents:/torrents
-        ports:
-            - "6881:6881"
 
     scrapyd:
         image: ghcr.io/dougppaz/betor:latest
@@ -170,6 +150,7 @@ services:
             - FLARESOLVERR_BASE_URL=http://flaresolverr:8191
             - DOWNLOAD_ITEMS_STORE_SAVE_URL=local:///items-data
             - DOWNLOAD_ITEMS_STORE_PUBLIC_DOWNLOAD_BASE_URL=http://localhost:8001/items-data
+            - STORE_TORRENT_FILE_PUBLIC_DOWNLOAD_BASE_URL=http://localhost:8001/torrents
         ports:
             - "8000:8000"
         volumes:
@@ -187,3 +168,29 @@ volumes:
     torrents: {}
     items-data: {}
 ```
+
+## Integração com o torrent-stats
+
+Os metadados do torrent (nome, árvore de arquivos, tamanho), a `download_url` e o par seeds/peers
+vêm do [torrent-stats](https://github.com/dougppaz/torrent-stats) - projeto aberto, sob licença MIT,
+que resolve o info hash no DHT e nos trackers e publica o `.torrent`, a lista de arquivos e as stats
+por tracker via HTTP.
+
+O BeTor usa a **instância pública do projeto**, em
+[torrent-stats.dgls.me](https://torrent-stats.dgls.me/docs). Outra instância (self-host, ou uma
+segunda pública) entra apenas trocando `TORRENT_STATS_BASE_URL`.
+
+| Variável | Default | Descrição |
+|---|---|---|
+| `TORRENT_STATS_BASE_URL` | `https://torrent-stats.dgls.me` | URL base da instância consultada |
+| `TORRENT_STATS_TIMEOUT` | `30` | timeout HTTP em segundos |
+| `TORRENT_STATS_RECORD_HIT` | `true` | envia `record_hit` nas chamadas |
+| `TORRENT_STATS_SEND_MAGNET_TRACKERS` | `true` | envia os trackers do magnet (`udp`, `http`, `https`) |
+| `TORRENT_STATS_MAX_TRACKERS` | vazio | limita quantos trackers do magnet são enviados |
+| `TORRENT_STATS_SYNC_MAX_ATTEMPTS` | `10` | execuções da task de sync antes de desistir |
+| `TORRENT_STATS_SYNC_RETRY_DELAY_SECONDS` | `30` | espera entre as execuções do sync |
+
+`STORE_TORRENT_FILE_PUBLIC_DOWNLOAD_BASE_URL` continua necessária na API: ela monta a
+`download_url` dos itens antigos, que só têm `download_path`. O volume `torrents` e o mount no
+Nginx também continuam, apenas para servir esses `.torrent` legados - o BeTor não gera mais
+arquivos `.torrent`.

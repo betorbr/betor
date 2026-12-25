@@ -5,7 +5,7 @@ import pytest
 import redis
 from faker import Faker
 
-from betor.entities import BaseItem, Item, RawItem
+from betor.entities import BaseItem, Item, Job, RawItem
 from betor.enums import ItemType
 from betor.repositories import ItemsRepository, RawItemsRepository
 from betor.services import DeterminesIMDbTMDBIdsService, ProcessRawItemService
@@ -157,11 +157,8 @@ class TestProcessRawItemMagnetURI:
         )
         with (
             mock.patch.object(
-                process_raw_item_service, "queue_update_item_torrent_info"
-            ) as queue_update_item_torrent_info_mock,
-            mock.patch.object(
-                process_raw_item_service, "queue_update_item_torrent_trackers_info"
-            ) as queue_update_item_torrent_trackers_info_mock,
+                process_raw_item_service, "queue_sync_item_torrent_info"
+            ) as queue_sync_item_torrent_info_mock,
             mock.patch.object(
                 process_raw_item_service, "queue_update_item_languages_info"
             ) as queue_update_item_languages_info_mock,
@@ -174,8 +171,7 @@ class TestProcessRawItemMagnetURI:
                 base_item,
                 MAGNET_LINK_1,
             )
-        queue_update_item_torrent_info_mock.assert_not_called()
-        queue_update_item_torrent_trackers_info_mock.assert_called_once()
+        queue_sync_item_torrent_info_mock.assert_called_once()
         queue_update_item_languages_info_mock.assert_called_once()
         queue_update_item_episodes_info_mock.assert_called_once()
         assert result == process_raw_item_service.items_repository.get.return_value  # type: ignore[attr-defined]
@@ -196,12 +192,22 @@ class TestProcessRawItemMagnetURI:
             (
                 {"magnet_uris": [MAGNET_LINK_1]},
                 {"torrent_name": None, "torrent_files": None, "torrent_size": None},
-            )
+            ),
+            (
+                {"magnet_uris": [MAGNET_LINK_1]},
+                {
+                    "torrent_name": "Big Buck Bunny",
+                    "torrent_files": ["bunny.mp4"],
+                    "torrent_size": 1000,
+                    "download_path": "dd8255.torrent",
+                    "torrent_stats_download_url": "https://torrent-stats-s3.dgls.me/torrents/dd8255.torrent",
+                },
+            ),
         ],
         indirect=["raw_item", "item"],
     )
     @pytest.mark.asyncio
-    async def test_queue_update_item_torrent_info(
+    async def test_queues_single_sync_per_magnet(
         self,
         raw_item: RawItem,
         item: Item,
@@ -219,11 +225,8 @@ class TestProcessRawItemMagnetURI:
         )
         with (
             mock.patch.object(
-                process_raw_item_service, "queue_update_item_torrent_info"
-            ) as queue_update_item_torrent_info_mock,
-            mock.patch.object(
-                process_raw_item_service, "queue_update_item_torrent_trackers_info"
-            ),
+                process_raw_item_service, "queue_sync_item_torrent_info"
+            ) as queue_sync_item_torrent_info_mock,
             mock.patch.object(
                 process_raw_item_service, "queue_update_item_languages_info"
             ),
@@ -236,7 +239,42 @@ class TestProcessRawItemMagnetURI:
                 base_item,
                 MAGNET_LINK_1,
             )
-        queue_update_item_torrent_info_mock.assert_called_once()
+
+        queue_sync_item_torrent_info_mock.assert_called_once()
+        assert not hasattr(process_raw_item_service, "queue_update_item_torrent_info")
+        assert not hasattr(
+            process_raw_item_service, "queue_update_item_torrent_trackers_info"
+        )
+
+    @pytest.mark.asyncio
+    async def test_records_job_monitor_with_sync_name(
+        self,
+        item: Item,
+        process_raw_item_service: ProcessRawItemService,
+    ):
+        with (
+            mock.patch(
+                "betor.services.process_raw_item_service.celery_app.signature"
+            ) as signature_mock,
+            mock.patch.object(
+                process_raw_item_service.job_monitor_repository, "add_job"
+            ) as add_job_mock,
+        ):
+            signature_mock.return_value.delay.return_value.id = "task-id"
+            job_index = process_raw_item_service.queue_sync_item_torrent_info(
+                item, job_monitor_id="job-monitor"
+            )
+
+        add_job_mock.assert_called_once_with(
+            "job-monitor",
+            Job(type="celery-task", name="sync_item_torrent_info", id="task-id"),
+            job_index=job_index,
+        )
+        signature_mock.assert_called_once_with("sync_item_torrent_info")
+        assert signature_mock.return_value.delay.call_args.kwargs == {
+            "job_monitor_id": "job-monitor",
+            "job_index": job_index,
+        }
 
     @pytest.mark.parametrize(
         "magnet_uri",
