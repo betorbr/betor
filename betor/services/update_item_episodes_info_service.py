@@ -25,7 +25,7 @@ class UpdateItemEpisodesInfoService:
             torrent_size=item.get("torrent_size"),
             torrent_num_peers=item.get("torrent_num_peers"),
             torrent_num_seeds=item.get("torrent_num_seeds"),
-            download_url=item.get("download_url"),
+            torrent_stats_download_url=item.get("torrent_stats_download_url"),
             download_path=item.get("download_path"),
             torrent_stats_synced_at=item.get("torrent_stats_synced_at"),
         )

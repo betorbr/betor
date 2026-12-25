@@ -167,7 +167,7 @@ class SyncItemTorrentInfoService:
             torrent_size=detail.get("total_size"),
             torrent_num_peers=peers,
             torrent_num_seeds=seeds,
-            download_url=detail.get("download_url"),
+            torrent_stats_download_url=detail.get("download_url"),
             download_path=None,
             torrent_stats_synced_at=datetime.now(UTC).replace(tzinfo=None),
         )

@@ -638,7 +638,9 @@ class TestDumpSchema:
     ):
         dump_item = {
             **item,
-            "download_url": "https://torrent-stats-s3.dgls.me/torrents/cb00.torrent",
+            "torrent_stats_download_url": (
+                "https://torrent-stats-s3.dgls.me/torrents/cb00.torrent"
+            ),
             "torrent_stats_synced_at": datetime(2026, 12, 25, 20, 24, 25),
         }
 

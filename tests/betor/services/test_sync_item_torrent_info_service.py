@@ -108,7 +108,7 @@ class TestSyncComplete:
         assert payload["torrent_name"] == "Big Buck Bunny (2008) [1080p]"
         assert payload["torrent_size"] == 1065504654
         assert payload["torrent_files"] == [FULL_PATH]
-        assert payload["download_url"] == DOWNLOAD_URL
+        assert payload["torrent_stats_download_url"] == DOWNLOAD_URL
 
     @pytest.mark.parametrize(
         ("tracker_stats", "expected"),
@@ -194,7 +194,7 @@ class TestSyncComplete:
         await service.sync(MAGNET_URI)
 
         payload = persisted(items_repository)
-        assert "download_url" not in payload
+        assert "torrent_stats_download_url" not in payload
         assert payload["torrent_name"] == "Big Buck Bunny (2008) [1080p]"
 
     @pytest.mark.asyncio
@@ -265,7 +265,7 @@ class TestSyncComplete:
             "torrent_size",
             "torrent_num_peers",
             "torrent_num_seeds",
-            "download_url",
+            "torrent_stats_download_url",
             "torrent_stats_synced_at",
         }
 

@@ -200,7 +200,7 @@ class TestProcessRawItemMagnetURI:
                     "torrent_files": ["bunny.mp4"],
                     "torrent_size": 1000,
                     "download_path": "dd8255.torrent",
-                    "download_url": "https://torrent-stats-s3.dgls.me/torrents/dd8255.torrent",
+                    "torrent_stats_download_url": "https://torrent-stats-s3.dgls.me/torrents/dd8255.torrent",
                 },
             ),
         ],

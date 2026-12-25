@@ -96,7 +96,7 @@ class ProcessRawItemService:
             download_path=None,
             torrent_num_peers=None,
             torrent_num_seeds=None,
-            download_url=None,
+            torrent_stats_download_url=None,
             torrent_stats_synced_at=None,
             torrent_failure_history=[],
             torrent_failure_days=0,
