@@ -7,6 +7,7 @@ import motor.motor_asyncio
 import pytest
 import redis
 
+from betor.api.v1.items.schemas import ItemSchema
 from betor.services.admin_download_items_service import (
     AdminDownloadItemsService,
     DumpCache,
@@ -603,3 +604,66 @@ class TestGetOrCreateDump:
                                 cached_obj["download_url"]
                                 == "https://example.com/dump.json"
                             )
+
+
+async def dump_rows(
+    service: AdminDownloadItemsService, items: List[Any]
+) -> List[Dict[str, Any]]:
+    setattr(
+        service.items_repository,
+        "dump_all_items",
+        mock.AsyncMock(return_value=(0.1, items)),
+    )
+    with (
+        mock.patch.object(service, "get_cache", return_value=None),
+        mock.patch.object(service, "set_cache"),
+        mock.patch.object(
+            service, "store_items", return_value="https://example.com/dump.json"
+        ) as store_mock,
+        mock.patch(
+            "betor.services.admin_download_items_service.download_items_store_settings"
+        ) as store_settings_mock,
+    ):
+        store_settings_mock.enabled = True
+        await service.get_or_create_dump()
+    return store_mock.call_args.args[0]
+
+
+class TestDumpSchema:
+    @pytest.mark.asyncio
+    async def test_dump_rows_carry_new_fields_without_itorrent(
+        self,
+        admin_download_items_service: AdminDownloadItemsService,
+        item: Dict[str, Any],
+    ):
+        dump_item = {
+            **item,
+            "download_url": "https://torrent-stats-s3.dgls.me/torrents/cb00.torrent",
+            "torrent_stats_synced_at": datetime(2026, 12, 25, 20, 24, 25),
+        }
+
+        rows = await dump_rows(admin_download_items_service, [dump_item])
+
+        assert rows[0]["download_url"] == (
+            "https://torrent-stats-s3.dgls.me/torrents/cb00.torrent"
+        )
+        assert rows[0]["torrent_stats_synced_at"] == datetime(2026, 12, 25, 20, 24, 25)
+        assert "itorrent_uploaded_at" not in rows[0]
+
+    @pytest.mark.asyncio
+    async def test_full_torrent_path_survives_item_search_and_dump(
+        self,
+        admin_download_items_service: AdminDownloadItemsService,
+        item: Dict[str, Any],
+    ):
+        full_path = (
+            "Evil Dead Burn (2026) [720p] [YTS.GG - YTS.BZ]/"
+            "Evil.Dead.Burn.2026.720p.mp4"
+        )
+        dump_item = {**item, "torrent_files": [full_path]}
+
+        rows = await dump_rows(admin_download_items_service, [dump_item])
+        payload = ItemSchema.model_validate(dump_item).model_dump()
+
+        assert rows[0]["torrent_files"] == [full_path]
+        assert payload["torrent_files"] == [full_path]

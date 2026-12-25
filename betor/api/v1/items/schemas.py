@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, model_validator
 
 from betor.entities import Episode, TorrentFailure
 from betor.enums import ItemType
@@ -31,15 +31,24 @@ class ItemSchema(BaseModel):
     torrent_is_dying: bool
     torrent_is_dead: bool
     download_path: Optional[str]
-    itorrent_uploaded_at: Optional[datetime] = None
+    download_url: Optional[str] = None
+    torrent_stats_synced_at: Optional[datetime] = None
     languages: Languages
     episodes: List[Episode]
     seasons: List[int]
     inserted_at: Optional[datetime]
     updated_at: Optional[datetime]
 
-    @computed_field
-    def download_url(self) -> Optional[str]:
-        if store_torrent_file_settings.public_download_base_url and self.download_path:
-            return f"{store_torrent_file_settings.public_download_base_url}/{self.download_path}"
-        return None
+    @model_validator(mode="before")
+    @classmethod
+    def fill_legacy_download_url(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or data.get("download_url"):
+            return data
+        download_path = data.get("download_path")
+        public_download_base_url = store_torrent_file_settings.public_download_base_url
+        if not download_path or not public_download_base_url:
+            return data
+        return {
+            **data,
+            "download_url": f"{public_download_base_url}/{download_path}",
+        }
