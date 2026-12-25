@@ -82,8 +82,9 @@ API: POST /v1/scrape {deep, q}
 
 0. **O domínio mudou?** Rode a varredura de [2.1](#21-descobrir-o-domínio-novo).
     Se sim, é só troca de URL → [2.2](#22-aplicar-a-troca-em-betorprovidersslugpy).
-1. Reproduzir a falha isolada (rodar o spider apontando para o Scrapyd local).
-2. Inspecionar o HTML atual do provider (`curl` / shell do Scrapy / cache).
+1. Reproduzir a falha isolada: `poetry run scrapy parse <url>` numa página de
+    listagem e numa de item (3.2).
+2. Inspecionar o HTML atual do provider (`curl` / FlareSolverr / cache).
 3. Corrigir seletores no spider (ou o provider, se o problema for domínio/URL).
 4. Publicar o egg de novo no Scrapyd.
 5. Rodar de novo e conferir `raw_items` + `job_monitors`.
@@ -93,11 +94,17 @@ API: POST /v1/scrape {deep, q}
 ## 2. Providers que mudam apenas de URL (troca de domínio)
 
 Vários providers são o **mesmo site em um domínio novo** (`bludv4.com`,
-`starckfilmes-v37.com`, `comando1.com`, ...). Quando o domínio muda, o HTML e os
-seletores continuam iguais — o spider "quebra" só porque a URL não resolve mais.
+`starckfilmes-v37.com`, `comando1.com`, ...). Quando muda **só** o domínio, o
+HTML e os seletores continuam iguais — o spider "quebra" só porque a URL não
+resolve mais.
 
 Sintoma típico: spider termina com `0 items` / `item_scraped_count: 0` enquanto
 o site está no ar no domínio novo.
+
+> Atenção: domínio novo **não** garante tema novo. Antes de celebrar a troca de
+> URL, rode `scrapy parse` numa página de listagem e numa de item
+> ([3.2](#32-scrapy-parse-testar-o-parse-de-uma-página)). O `bludv4.com` é o
+> contraexemplo real: a URL mudou *e* o tema mudou (ver 3.2).
 
 ### 2.1 Descobrir o domínio novo
 
@@ -305,9 +312,118 @@ cookie; o que **não** pode é ficar apontando para o domínio antigo.
 
 _(pendente)_
 
-### 3.2 Inspeção de HTML / seletores
+### 3.2 `scrapy parse`: testar o parse de uma página
 
-_(pendente)_
+Roda o spider **de verdade** contra uma URL: mesmos middlewares, `ProviderLoader`
+e processors. **Não** passa pelas pipelines, então nada é escrito em
+`raw_items`/`job_monitors` (só com `--pipelines`). É a forma mais barata de
+dizer "o seletor está certo?": se o item sai aqui certo, o problema está depois
+(pipeline, enriquecimento); se sai vazio/parcial, o problema está no seletor.
+
+O spider é escolhido pelos `allowed_domains` a partir da URL — não precisa dizer
+qual é (use `--spider` só para forçar).
+
+#### Página de item
+
+```bash
+poetry run scrapy parse "https://comando1.com/harry-potter-1a-temporada-torrent-2026-dual-audio-5-1-web-dl-1080p/"
+```
+
+Saída real, recortada (o `pprint` do Scrapy indenta com 1–2 espaços; aqui cada
+bloco vai em uma linha só, para o hook do `.editorconfig` não reclamar):
+
+```
+{'downloader/response_status_count/200': 1, 'httpcache/firsthand': 1, 'httpcache/miss': 1, 'httpcache/store': 1, 'item_scraped_count': 1, ...}
+>>> STATUS DEPTH LEVEL 1 <<<
+# Scraped Items  ------------------------------------------------------------
+[{'imdb_id': 'tt13918446', 'languages': {'pt', 'en'}, 'magnet_uris': ['magnet:?xt=urn:btih:2D58BB0A86959BDB110CF3D1296A087CCAC86BDC&dn=Harry.Potter...'], 'provider_slug': 'comando-torrents', 'provider_url': 'https://comando1.com/harry-potter-1a-temporada-torrent-2026-dual-audio-5-1-web-dl-1080p/', 'qualitys': {<QualityEnum.webdl: 'WEBDL'>}, 'raw_title': 'Harry Potter 1ª Temporada Torrent (2026) Dual Áudio 5.1 WEB-DL 1080p', 'title': 'Harry Potter', 'translated_title': 'Harry Potter'}]
+# Requests  -----------------------------------------------------------------
+[]
+```
+
+Como ler:
+
+| Bloco | O que mostra |
+|---|---|
+| dict inicial | stats do Scrapy: `downloader/response_status_count/*`, `httpcache/*`, `item_scraped_count`, `log_count/*` |
+| `>>> STATUS DEPTH LEVEL N` | cabeçalho do nível de profundidade |
+| `# Scraped Items` | o item **depois** do loader/processors — é o que a pipeline receberia |
+| `# Requests` | links que o callback mandou seguir (vazio = nenhum `yield`) |
+
+Item completo = spider saudável (`imdb_id`, `languages`, `qualitys`, `title`,
+`translated_title`, `magnet_uris` todos preenchidos). Item **parcial** = só
+parte dos XPath casou — normalmente é o sintoma de tema novo.
+
+#### Página de listagem (o que ela gera para seguir)
+
+```bash
+poetry run scrapy parse "https://comando1.com/" --noitems
+```
+
+```
+>>> STATUS DEPTH LEVEL 1 <<<
+# Requests  -----------------------------------------------------------------
+[<GET https://comando1.com/harry-potter-1a-temporada-torrent-2026-dual-audio-5-1-web-dl-1080p/>, <GET https://comando1.com/o-bosque-selvagem-torrent-2026-dual-audio-5-1-web-dl-1080p/>, <GET https://comando1.com/duna-parte-tres-torrent-2026-legendado-camrip-1080p/>, ...]
+```
+
+`# Requests: []` numa página de listagem = o `parse_page` não achou link
+nenhum (seletor de listagem quebrado), mesmo que o item isolado ainda funcione.
+
+Para seguir os links e ver os itens (`-d` = profundidade, default `1`):
+
+```bash
+poetry run scrapy parse "https://comando1.com/" -d 2
+```
+
+O `-d 2` numa listagem dispara **uma request por item** — no teste real com a
+home do comando, as stats voltaram `downloader/response_status_count/200: 5` e
+`downloader/response_status_count/503: 75`: o provider bloqueia a maioria em
+rajada (segurar o ritmo com `-s CONCURRENT_REQUESTS=1 -s DOWNLOAD_DELAY=2` deu o
+mesmo resultado). Para validar **seletor**, prefira uma única URL de item; use
+`-d 2` quando quiser ver o fluxo listagem → item funcionando ponta a ponta.
+
+#### Opções que importam
+
+| Flag | Uso |
+|---|---|
+| `--noitems` | esconde os itens, mostra só requests (bom para listagem) |
+| `--nolinks` | esconde as requests, mostra só itens |
+| `-d N` | profundidade máxima; `-d 2` numa listagem já parseia os itens |
+| `-c CALLBACK` | força outro callback (ex.: `-c parse_item`) |
+| `-a deep=1` / `-a q=...` | argumentos do spider (`ProviderSpider`) |
+| `--pipelines` | passa o item pelas pipelines (escreve no MongoDB — cuidado) |
+| `-O arquivo:json` | salva os itens em arquivo em vez de só imprimir |
+| `-s HTTPCACHE_ENABLED=0` | ignora o cache do Redis e baixa de novo |
+| `-L INFO` | reduz o barulho do log (default `DEBUG`) |
+
+#### Ruído local que **não** é bug de spider
+
+- `ERROR: Error caught on signal handler: <bound method FlareSolverrExtension.spider_opened ...>`
+    com `ConnectionRefusedError: [Errno 61] Connection refused` — seu Redis local
+    não está no ar (`DATABASE_REDIS_URL`, default `localhost:6379`). O spider
+    continua rodando, mas sem cache HTTP e sem reaproveitar `cf_clearance`.
+    Junto vem `[RedisCacheStorage] Redis not available!`.
+- `503`/`403` intermitente do provider: o mesmo comando pode voltar 200 na
+    execução seguinte. Repita antes de acusar o seletor; se persistir com 403 +
+    título `Just a moment...`, é desafio Cloudflare (3.4).
+- `ScrapyDeprecationWarning: ... requires a spider argument` — aviso do
+    Scrapy 2.13 sobre assinatura de middlewares/extensions, pré-existente.
+
+#### Caso real: tema novo, não só domínio
+
+`https://bludv4.com/` (domínio novo do bludv) reprovou nos dois testes:
+
+- listagem: `# Requests: []` — o HTML novo não tem mais
+    `div.posts > div.post > div.title > a` (agora é `post-titulo`,
+    `post-cab`, `mais-info`);
+- item: sai **só** `magnet_uris` + `provider_slug` + `provider_url` — sem
+    `raw_title`/`title`/`imdb_id`/`languages`, porque o `<h1>` virou
+    `<h1 class="post-titulo">` e o link de IMDb agora é
+    `imdb.com/pt/title/...` (sem `www`), que não casa com
+    `starts-with(@href, 'https://www.imdb.com')`.
+
+Ou seja: trocar `base_url` era necessário, mas o spider do bludv precisa de uma
+passada de seletores para o tema novo.
 
 ### 3.3 Cache HTTP (Redis)
 
@@ -341,6 +457,7 @@ _(pendente)_
 ## 4. Checklist: "o spider parou de trazer resultados"
 
 1. **O domínio mudou?** Rode a varredura de 2.1. Se sim, é troca de URL (2.2).
-2. **O HTML mudou?** Rode o spider isolado e inspecione os seletores (3.2/3.1).
+2. **O HTML mudou?** Rode `scrapy parse` na página de item e na de listagem
+    (3.2): item parcial ou `# Requests: []` = seletor, não domínio.
 3. **O egg é o atual?** Confira que o deploy de 3.7 foi feito depois do último
     commit que mexeu em `betor_scrapy/`.
