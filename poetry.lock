@@ -2617,61 +2617,6 @@ files = [
 mypy_extensions = ">=1.2.0"
 
 [[package]]
-name = "libtorrent"
-version = "2.1.1"
-description = "Python bindings for libtorrent-rasterbar"
-optional = false
-python-versions = "*"
-groups = ["main"]
-files = [
-    {file = "libtorrent-2.1.1-cp310-cp310-macosx_14_0_arm64.whl", hash = "sha256:c271a030e853fa9b95de93e119a555959df3f94396f58c106af0c11c28a35525"},
-    {file = "libtorrent-2.1.1-cp310-cp310-macosx_15_0_arm64.whl", hash = "sha256:13647413ae000da744f9059fe028b1bad33c8fa49943af58b8c12c2bfca27d36"},
-    {file = "libtorrent-2.1.1-cp310-cp310-macosx_15_0_x86_64.whl", hash = "sha256:c69b377ec0411013cd02099b8f76bab42ca42b607b439d4a0176867af22537e2"},
-    {file = "libtorrent-2.1.1-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:b400fb2c5beefd9d3931a5cd64366c4e18b9a1734243f59da0192ad03fda8509"},
-    {file = "libtorrent-2.1.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:d54a0de00d98261f90d970d7572b024a0fc90939e241df61dd134513801ff8ac"},
-    {file = "libtorrent-2.1.1-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:0130072eaef39ec94ee144ab45fc7f2479a2930c47902e79b0efa50f097c0090"},
-    {file = "libtorrent-2.1.1-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:b9286e5dacc069427016780e324422a503ac67312f2671746d68327dd8481b17"},
-    {file = "libtorrent-2.1.1-cp310-cp310-win32.whl", hash = "sha256:c60dd3fba8a0953d716933dcf6a7df676816941d97d414532e5cdf16f894f3c2"},
-    {file = "libtorrent-2.1.1-cp310-cp310-win_amd64.whl", hash = "sha256:f8d77dd8129c0f7e6e182b503fba248ac3af9c851a982be61f05665107b82d15"},
-    {file = "libtorrent-2.1.1-cp311-cp311-macosx_14_0_arm64.whl", hash = "sha256:5c951beaadc26d00dbf49051e2fd4ec5d714c2c1a727870c7a2fefe8d047c1f7"},
-    {file = "libtorrent-2.1.1-cp311-cp311-macosx_15_0_arm64.whl", hash = "sha256:068a693e4aa744b41c0fcb7bac80befff8182981462f5e9b33c73dfe1c13704b"},
-    {file = "libtorrent-2.1.1-cp311-cp311-macosx_15_0_x86_64.whl", hash = "sha256:ea022e090e164365f81dee4f68be5d3ff03401c5f2d926c7192e33ce4280c0d6"},
-    {file = "libtorrent-2.1.1-cp311-cp311-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:2841a67cf5ca155704d04076749bb84562f6b851b9a5301d234d132544f2f076"},
-    {file = "libtorrent-2.1.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:36c823ddd89283cd37f03a8cc0dae17f096ba45247e029713ee0f8f00b8ecf08"},
-    {file = "libtorrent-2.1.1-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:f5dcce4334a9e933d6544132f931c40f70ac2f9b651a793c76e52aff17011a49"},
-    {file = "libtorrent-2.1.1-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:c7ca5ac707c974639b5047d44cdeec401c360385d6b638158c7390087be08ec2"},
-    {file = "libtorrent-2.1.1-cp311-cp311-win32.whl", hash = "sha256:9c2061d1062b18c2af35bee667023b9e88ce192bd2e19a347be2930d93b63d03"},
-    {file = "libtorrent-2.1.1-cp311-cp311-win_amd64.whl", hash = "sha256:1db0d91cc90f6f8b0deef088ad9366d534b98dce9399f76de0f1eecefb56bff7"},
-    {file = "libtorrent-2.1.1-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:768375f62631acd298a118d6e4f3e288af8220880d6432a49125f0539ce446d4"},
-    {file = "libtorrent-2.1.1-cp312-cp312-macosx_15_0_arm64.whl", hash = "sha256:188aa0f03a2d6e967956a45534cbfd04d81641deb7b92b816e56723fc7ae5078"},
-    {file = "libtorrent-2.1.1-cp312-cp312-macosx_15_0_x86_64.whl", hash = "sha256:c8d843dc910a31e5cfc2b8e3d1bd5b7ae8b02a1100eeb19764157b7a5ed81308"},
-    {file = "libtorrent-2.1.1-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:580b07d04b30c9d85f73ceaab5184035e815ee4ff3f37ba5b8f887292ae949f1"},
-    {file = "libtorrent-2.1.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:90c11511a67c118e2fd6043c717d42663e60da03ab8d4851b2ad5a500a5e0134"},
-    {file = "libtorrent-2.1.1-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:08ce0c0275e60ec1aa0d13f46099e41ddc184273af175cc0a7d3812c31bc9134"},
-    {file = "libtorrent-2.1.1-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:0a2bc058e53e11ef38b1dafbdb8595b5a1d6c7881c0b04fd01afae99e2845be5"},
-    {file = "libtorrent-2.1.1-cp312-cp312-win32.whl", hash = "sha256:2845d60a35ea1a97a96c70c5817d898c0d9fe5e50fe1cd86d3ca995b3e1afa0d"},
-    {file = "libtorrent-2.1.1-cp312-cp312-win_amd64.whl", hash = "sha256:493954405d15f14b9d9f9b1762ae78e7fecc5a44699f74cb433a9800fa3a7b45"},
-    {file = "libtorrent-2.1.1-cp313-cp313-macosx_14_0_arm64.whl", hash = "sha256:94767ff3e8bf4fb35cff3f638188ba5ca69dec331bf3b96254289bee635102a1"},
-    {file = "libtorrent-2.1.1-cp313-cp313-macosx_15_0_arm64.whl", hash = "sha256:bae8a30fa1b4988881124c76867f8e61f9887a42e55638693d7a1b0038bdebe8"},
-    {file = "libtorrent-2.1.1-cp313-cp313-macosx_15_0_x86_64.whl", hash = "sha256:baea3ba15ad692d8d87b6cf6685c91611f0ce0367ce6213c4ce52f20e62a5b8c"},
-    {file = "libtorrent-2.1.1-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:d456d5c772e64267211eca995f5a61cfa9e476de9494b300b42fd6fdf71675ca"},
-    {file = "libtorrent-2.1.1-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:c81d768e04915c1627ac108a6abfa64c740bdd1a1634d5fffcdc56ed6e6d915f"},
-    {file = "libtorrent-2.1.1-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:f4104e121fd20949ea681abb63377de5dcdbbeda68f0d27ceb074b24877ddaa9"},
-    {file = "libtorrent-2.1.1-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:98a0cccb5da53e855c8ea6d8b06f190f05de3219732882a1cd2643df15faa22a"},
-    {file = "libtorrent-2.1.1-cp313-cp313-win32.whl", hash = "sha256:ee9030a6062b671a71ce1bf873e3b62481b7ef9abbe6bce1768c2efb8426f8f8"},
-    {file = "libtorrent-2.1.1-cp313-cp313-win_amd64.whl", hash = "sha256:fa11aa801d5b9184f067f559c465d3074a4e878d9c671b00dd4930d6dfce2b46"},
-    {file = "libtorrent-2.1.1-cp39-cp39-macosx_14_0_arm64.whl", hash = "sha256:91d7e539550c74a0631cc431b0fdbd27cf86b052d67b470bbae529dfdb582ae5"},
-    {file = "libtorrent-2.1.1-cp39-cp39-macosx_15_0_arm64.whl", hash = "sha256:234161379017609abe6f116ff9da5594ddd84a812d71001524ea6115756767af"},
-    {file = "libtorrent-2.1.1-cp39-cp39-macosx_15_0_x86_64.whl", hash = "sha256:c517febedc7a40b3ede01dee75a64e6660fbe3e38f902e87ff26803ff011eed7"},
-    {file = "libtorrent-2.1.1-cp39-cp39-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:42c805ca7c55ca0c78423d597e08ea32b72349952c36c343bc5b0ae7c11f1925"},
-    {file = "libtorrent-2.1.1-cp39-cp39-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:1e1d59aa8df8ea33491d29c243cc20150cb88b1e9f50e6bf8d3351cda15d8806"},
-    {file = "libtorrent-2.1.1-cp39-cp39-musllinux_1_2_aarch64.whl", hash = "sha256:7991376084a0916f46528fce64767fd65eb2805b7f30c0db0490d98493027eab"},
-    {file = "libtorrent-2.1.1-cp39-cp39-musllinux_1_2_x86_64.whl", hash = "sha256:ed51570ba39f0afd6dfb80a698289bc696ca3bcb82f3b7c2dca1ea68361dc2b2"},
-    {file = "libtorrent-2.1.1-cp39-cp39-win32.whl", hash = "sha256:b1c8ec3ac74653504474a5eee00fb7ad8f8265f58905db27a665b09893e55710"},
-    {file = "libtorrent-2.1.1-cp39-cp39-win_amd64.whl", hash = "sha256:5a0b6ffdba191f2cd6d50cb1e549b65c2125aa17af669b0047cfee070904d4c6"},
-]
-
-[[package]]
 name = "lxml"
 version = "6.1.3"
 description = "Powerful and Pythonic XML processing library combining libxml2/libxslt with the ElementTree API."
@@ -4918,21 +4863,6 @@ files = [
 ]
 
 [[package]]
-name = "scrapeer"
-version = "1.0.14"
-description = "Essential Python library that scrapes HTTP(S) and UDP trackers for torrent information."
-optional = false
-python-versions = ">=3.12"
-groups = ["main"]
-files = [
-    {file = "scrapeer-1.0.14-py3-none-any.whl", hash = "sha256:25f75741545134d671200a7c78113a67153c8d736498093a543f82988fe7dc3c"},
-    {file = "scrapeer-1.0.14.tar.gz", hash = "sha256:b5de66c5b566fc65b15455009af89f0ad987e49bdf44fb95db04edeafb707664"},
-]
-
-[package.extras]
-dev = ["autopep8", "bandit", "black", "isort", "mypy", "pip-audit", "pylint", "pytest", "pytest-cov", "pytest-mock", "pytest-timeout", "pytest-xdist"]
-
-[[package]]
 name = "scrapy"
 version = "2.20.0"
 description = "A high-level Web Crawling and Web Scraping framework"
@@ -5459,7 +5389,7 @@ description = "Fast implementation of asyncio event loop on top of libuv"
 optional = false
 python-versions = ">=3.8.1"
 groups = ["main"]
-markers = "sys_platform != \"win32\" and sys_platform != \"cygwin\" and platform_python_implementation != \"PyPy\""
+markers = "platform_python_implementation != \"PyPy\" and sys_platform != \"win32\" and sys_platform != \"cygwin\""
 files = [
     {file = "uvloop-0.23.0-cp310-cp310-macosx_10_9_universal2.whl", hash = "sha256:ce17bc317d089f361b33521654c13e30eacfd3d2034fd34e613ca9c51c969686"},
     {file = "uvloop-0.23.0-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:53c2c5d7e2024e46776c2d90e6c637d01102126b61aaf5faa5edaf05f8b5722a"},
@@ -6045,4 +5975,4 @@ testing = ["coverage[toml]", "zope.event", "zope.testing"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13,<4.0"
-content-hash = "83713b6196121b5f73a0b76d8f3b9d94cf5565f4c142fddadaeae4b6e0914988"
+content-hash = "2fc430a623e23217d3e09072bc28d0ad83eb6be5199b2672fa5347a0ee4d54c5"
