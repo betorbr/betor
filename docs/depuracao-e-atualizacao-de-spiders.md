@@ -1,0 +1,301 @@
+# Depuração e atualização de spiders
+
+Documento vivo: reúne contexto e comandos úteis para investigar e consertar
+spiders quebrados (site mudou o layout, Cloudflare mudou o desafio, provider
+mudou de domínio, etc.).
+
+> Regra do documento: todo comando aqui deve ser **copiável e verificado**
+> (rodado pelo menos uma vez). Quando um comando exigir contexto (stack no ar,
+> `.env` preenchido, egg publicado), o requisito vem logo acima dele.
+
+---
+
+## 1. Contexto: como o scraping funciona no BeTor
+
+```
+API: POST /v1/scrape {deep, q}
+-> ScrapeService
+-> Scrapyd: POST /schedule.json
+-> Spider (betor_scrapy) roda dentro do container scrapyd
+-> pipelines: RawItemsPipeline -> MongoDB raw_items
+-> pipelines: JobMonitorResultsPipeline -> contadores do JobMonitor
+```
+
+- **Nada roda no processo da API.** A API só agenda no Scrapyd; o spider roda no
+    container `scrapyd`, a partir do *egg* publicado. Código novo só tem efeito
+    depois de um novo deploy do egg.
+- **Scrapyd**: `http://localhost:6800` (container `scrapyd:6800`), projeto
+    `betor_scrapy`. Configuração em `scrapyd.conf`, deploy em `scrapy.cfg`.
+- **Resultado do spider** vira `raw_item` (pipeline) e é consumido depois pelo
+    `celery-worker-items` (`ProcessRawItemService`) — erro de spider aparece
+    primeiro em `raw_items`, o enriquecimento vem depois.
+- **Cache HTTP** fica no Redis (`HTTPCACHE_ENABLED=True`, 4h, policy
+    `BetorHTTPCachePolicy`). Cache "sujo" é uma das causas mais comuns de
+    "o spider está quebrado mas não vejo requisição nenhuma".
+- **Cloudflare** é tratado por `FlareSolverrExtension` +
+    `CloudflareDownloaderMiddleware`, que reaproveitam `cf_clearance` por domínio
+    (`cf_clearance_domain` do provider) via Redis. Domínio novo/alterado exige
+    revisar esse campo no provider.
+
+### Onde está o quê
+
+| Caminho | Papel |
+|---|---|
+| `betor/providers/<slug>.py` | Definição do provider: `base_url`, `page_url`, `search_url`, `cf_clearance_domain` |
+| `betor/providers/__init__.py` | `PROVIDERS` + `ProviderSlug` — fonte de verdade dos slugs |
+| `betor_scrapy/spiders/<slug>.py` | Spider (`name == provider.slug`), XPath/seletores |
+| `betor_scrapy/spiders/provider_spider.py` | Base: injeta `deep` e `q` e monta a URL de cada página |
+| `betor_scrapy/spiders/mixins.py` | Mixins de extração (ex.: `TitleJSONLDMixin` / JSON-LD) |
+| `betor_scrapy/loaders.py` / `processors.py` / `utils.py` | `ProviderLoader`, processadores de campo, `extract_fields` |
+| `betor_scrapy/pipelines/` | `RawItemsPipeline`, `JobMonitorResultsPipeline` |
+| `betor_scrapy/middlewares/` | Cloudflare (request/response), rotação de User-Agent |
+| `betor_scrapy/extensions/` | `FlareSolverrExtension`, `UnlockBludvGateExtension` |
+| `betor_scrapy/httpcache/` | Storage Redis + cache policy |
+| `betor_scrapy/settings.py` | Settings do Scrapy (pipelines, middlewares, cache, UA, stats) |
+| `scrapy.cfg` / `scrapyd.conf` / `Makefile` | Deploy do egg e configuração do Scrapyd |
+
+### Providers e slugs
+
+| Slug (`spider name`) | Módulo |
+|---|---|
+| `comando-torrents` | `betor_scrapy/spiders/comando_torrents.py` |
+| `bludv` | `betor_scrapy/spiders/bludv.py` |
+| `torrent-dos-filmes` | `betor_scrapy/spiders/torrent_dos_filmes.py` |
+| `starck-filmes` | `betor_scrapy/spiders/starck_filmes.py` |
+| `rede-torrent` | `betor_scrapy/spiders/rede_torrent.py` |
+| `sem-torrent` | `betor_scrapy/spiders/sem_torrent.py` |
+| `hdrtorrents` | `betor_scrapy/spiders/hdrtorrents.py` |
+
+### Portas e variáveis que importam
+
+| Item | Valor padrão |
+|---|---|
+| Scrapyd | `localhost:6800` (`SCRAPYD_BASE_URL`) |
+| API | `localhost:8000/docs` (prefixo das rotas: `/v1`) |
+| Nginx (torrents, items-data) | `localhost:8001` |
+| FlareSolverr | `FLARESOLVERR_BASE_URL` (no `.env` atual: `https://flaresolverr.betor.top`) |
+| Redis | `DATABASE_REDIS_URL` (broker/celery: `BETOR_CELERY_BROKER_URL`) |
+| MongoDB | `DATABASE_MONGO_DB_CONNECTION_URI` |
+| Sessions do FlareSolverr | `FLARESOLVERR_MAX_SESSIONS` (default 1 — spiders são serializados) |
+
+### Fluxo típico ao atualizar um spider
+
+0. **O domínio mudou?** Rode a varredura de [2.1](#21-descobrir-o-domínio-novo).
+    Se sim, é só troca de URL → [2.2](#22-aplicar-a-troca-em-betorprovidersslugpy).
+1. Reproduzir a falha isolada (rodar o spider apontando para o Scrapyd local).
+2. Inspecionar o HTML atual do provider (`curl` / shell do Scrapy / cache).
+3. Corrigir seletores no spider (ou o provider, se o problema for domínio/URL).
+4. Publicar o egg de novo no Scrapyd.
+5. Rodar de novo e conferir `raw_items` + `job_monitors`.
+
+---
+
+## 2. Providers que mudam apenas de URL (troca de domínio)
+
+Vários providers são o **mesmo site em um domínio novo** (`bludv4.com`,
+`starckfilmes-v37.com`, `comando1.com`, ...). Quando o domínio muda, o HTML e os
+seletores continuam iguais — o spider "quebra" só porque a URL não resolve mais.
+
+Sintoma típico: spider termina com `0 items` / `item_scraped_count: 0` enquanto
+o site está no ar no domínio novo.
+
+### 2.1 Descobrir o domínio novo
+
+O FlareSolverr resolve o desafio Cloudflare e devolve em `solution.url` a URL
+**final, depois dos redirects**. Se o `request.get` do domínio antigo retorna
+outra URL, o provider mudou de endereço.
+
+Requisitos:
+
+- `FLARESOLVERR_BASE_URL` definido no `.env` (se não estiver, **peça ao usuário**
+    a URL da instância antes de continuar).
+- Instância no ar: `curl -s "$FLARESOLVERR_BASE_URL/"` deve responder
+    `{"msg": "FlareSolverr is ready!", ...}`.
+
+Um provider:
+
+```bash
+FS=$(grep '^FLARESOLVERR_BASE_URL' .env | cut -d= -f2-)
+curl -s -X POST "$FS/v1" -H 'Content-Type: application/json' \
+    -d '{"cmd":"request.get","url":"https://bludvfilmes2.xyz","maxTimeout":60000}' \
+    | jq -r '.solution.url'
+# => https://bludv4.com/
+```
+
+Todos os providers de uma vez (lê `PROVIDERS`, então nunca fica desatualizado):
+
+```bash
+poetry run python - <<'PY'
+import httpx
+
+from betor.providers import PROVIDERS
+from betor.settings import flaresolverr_settings
+
+base_url = flaresolverr_settings.base_url
+print("FlareSolverr:", base_url)
+for provider in PROVIDERS:
+    try:
+        response = httpx.post(
+            f"{base_url}/v1",
+            json={"cmd": "request.get", "url": provider.base_url, "maxTimeout": 60000},
+            timeout=180,
+        )
+        data = response.json()
+        solution = data.get("solution") or {}
+        final_url = solution.get("url") or data.get("message")
+        print(f"{provider.slug:<20} {provider.base_url:<35} -> {final_url}")
+    except Exception as e:
+        print(f"{provider.slug:<20} {provider.base_url:<35} -> ERRO {e}")
+PY
+```
+
+Saída esperada (exemplo real):
+
+```
+FlareSolverr: https://flaresolverr.betor.top
+comando-torrents     https://comando1.com/               -> https://comando1.com/
+bludv                https://bludvfilmes2.xyz            -> https://bludv4.com/
+starck-filmes        https://starckfilmes-v35.com        -> https://starckfilmes-v37.com/
+```
+
+Leitura do resultado:
+
+| Saída | Significado |
+|---|---|
+| URL igual à de entrada | domínio em dia |
+| URL diferente | domínio novo → aplicar 2.2 |
+| `message`/`ERRO` de timeout, ou `Challenge not detected` ausente | problema de Cloudflare/FlareSolverr, não de domínio (ver 3.4) |
+
+### 2.2 Aplicar a troca em `betor/providers/<slug>.py`
+
+Três campos, e só eles — o resto do provider não muda:
+
+1. **`base_url`** → domínio novo.
+2. **`append_domains`** → adicionar o host **antigo**, sem scheme e sem barra
+    final (é `netloc`, não URL). Nunca remover os anteriores: o histórico de
+    domínios é o que mantém `allowed_domains` e os links antigos funcionando.
+3. **`cf_clearance_domain`** → `.<host novo>` (com ponto na frente), quando o
+    provider usa Cloudflare. Se o provider não tem esse campo, não invente.
+
+Se `page_url`, `search_url` ou `search_page_url` **hardcodam** o domínio em vez
+de usar `{base_url}` (ex.: `torrent_dos_filmes`), eles também precisam ser
+atualizados — é o caso mais fácil de esquecer.
+
+Antes/depois, exemplo real do `bludv`:
+
+```python
+# antes
+bludv = Provider(
+    "bludv",
+    "https://bludvfilmes2.xyz",
+    "{base_url}/page/{page}/",
+    "{base_url}/?s={qs}",
+    "{base_url}/page/{page}/?s={qs}",
+    append_domains=[
+        "bludv.net",
+        # ...
+        "bludvfilmes1.xyz",
+    ],
+    cf_clearance_domain=".bludvfilmes1.xyz",
+)
+
+# depois
+bludv = Provider(
+    "bludv",
+    "https://bludv4.com",  # 1. domínio novo
+    "{base_url}/page/{page}/",
+    "{base_url}/?s={qs}",
+    "{base_url}/page/{page}/?s={qs}",
+    append_domains=[
+        "bludv.net",
+        # ...
+        "bludvfilmes1.xyz",
+        "bludvfilmes2.xyz",  # 2. antigo, sem scheme
+    ],
+    cf_clearance_domain=".bludv4.com",  # 3. domínio novo
+)
+```
+
+### 2.3 Verificar depois da troca
+
+1. Rodar o comando de 2.1 de novo para o provider: a URL de entrada agora deve
+    voltar igual (sem redirect).
+2. `poetry run pytest tests` (existem testes de provider e de spider).
+3. Publicar o egg (3.7) — **sem isso o Scrapyd continua rodando o código velho**.
+4. Agendar o spider e conferir `raw_items` / `job_monitors` (3.5).
+
+### 2.4 Armadilhas
+
+- `append_domains` é `netloc`: `bludvfilmes2.xyz`, nunca
+    `https://bludvfilmes2.xyz/`. `Provider.domains` faz
+    `urlparse(base_url).netloc` + `append_domains` e isso alimenta
+    `allowed_domains` do spider.
+- `cf_clearance_domain` tem ponto inicial (`.bludv4.com`) e é por domínio: o
+    `cf_clearance` salvo no Redis sob o domínio antigo não vale para o novo.
+- Trocar o `base_url` **invalida o cache HTTP** do domínio (chave por URL), o que
+    é desejado: você quer o HTML novo.
+- O slug (`bludv`) **não muda** com a troca de domínio — ele é contrato público
+    da API (`ProviderSlug`, `job_monitors`, `raw_items`). Só muda em caso de
+    provider novo de verdade.
+- **Domínio hardcoded fora do provider**: o `Provider` não é o único lugar com a
+    URL. Procure antes de fechar o commit:
+
+    ```bash
+    grep -rn "<host antigo>" --include=*.py betor betor_scrapy tests
+    ```
+
+    Caso real: `UnlockBludvGateExtension` montava o
+    `.../gate/callback?token=...` com `bludvfilmes2.xyz` fixo; agora usa
+    `spider.provider.base_url`. Qualquer lugar que escreva a URL à mão fica
+    apontando para o domínio morto mesmo depois da troca do provider.
+
+---
+
+## 3. Comandos
+
+> Seções em construção. Cada bloco abaixo será preenchido com comandos
+> verificados; nada aqui é aspiracional.
+
+### 3.1 Execução local e Scrapyd
+
+_(pendente)_
+
+### 3.2 Inspeção de HTML / seletores
+
+_(pendente)_
+
+### 3.3 Cache HTTP (Redis)
+
+_(pendente)_
+
+### 3.4 Cloudflare / FlareSolverr
+
+- Verificação de saúde da instância e descoberta de domínio (via
+    `solution.url`): seção **2.1**.
+
+_(pendente: sessions.list / sessions.create / limpeza de `cf_clearance` no Redis)_
+
+### 3.5 MongoDB: raw_items, items e job_monitors
+
+_(pendente)_
+
+### 3.6 Logs dos containers
+
+_(pendente)_
+
+### 3.7 Deploy do egg e validação
+
+_(pendente)_
+
+### 3.8 Testes e lint
+
+_(pendente)_
+
+---
+
+## 4. Checklist: "o spider parou de trazer resultados"
+
+1. **O domínio mudou?** Rode a varredura de 2.1. Se sim, é troca de URL (2.2).
+2. **O HTML mudou?** Rode o spider isolado e inspecione os seletores (3.2/3.1).
+3. **O egg é o atual?** Confira que o deploy de 3.7 foi feito depois do último
+    commit que mexeu em `betor_scrapy/`.
