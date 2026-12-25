@@ -71,13 +71,13 @@ types-setuptools = "^80.9.0.20250809"
 
 [tool.isort]
 profile = "black"
-extend_skip_glob = [".agents/*", "_bmad/*"]
+extend_skip_glob = [".agents/*"]
 
 [tool.black]
-extend-exclude = "(\\.agents|_bmad)"
+extend-exclude = "\\.agents"
 
 [tool.mypy]
-exclude = ["^\\.agents/", "^_bmad/"]
+exclude = ["^\\.agents/"]
 
 [tool.setuptools]
 packages = ["betor", "betor_scrapy"]
