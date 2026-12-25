@@ -171,10 +171,18 @@ volumes:
 
 ## Integração com o torrent-stats
 
-Os metadados do torrent (nome, arquivos, tamanho), a `download_url` e o par seeds/peers vêm do
-[torrent-stats](https://torrent-stats.dgls.me/docs), chamado apenas por tarefas do Celery. A
-leitura de items, busca e catálogo continua batendo só no MongoDB: nenhum endpoint da API chama o
-torrent-stats.
+Os metadados do torrent (nome, árvore de arquivos, tamanho), a `download_url` e o par seeds/peers
+vêm do [torrent-stats](https://github.com/dougppaz/torrent-stats) - projeto aberto, sob licença MIT,
+que resolve o info hash no DHT e nos trackers e publica o `.torrent`, a lista de arquivos e as stats
+por tracker via HTTP.
+
+O BeTor usa a **instância pública do projeto**, em
+[torrent-stats.dgls.me](https://torrent-stats.dgls.me/docs). Outra instância (self-host, ou uma
+segunda pública) entra apenas trocando `TORRENT_STATS_BASE_URL` - o código não tem caminho
+alternativo nem fallback de instância.
+
+A chamada acontece só em tarefas do Celery. A leitura de items, busca e catálogo continua batendo só
+no MongoDB: nenhum endpoint da API chama o torrent-stats.
 
 | Variável | Default | Descrição |
 |---|---|---|
