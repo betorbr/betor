@@ -99,6 +99,31 @@ Nada de texto introdutório antes da tabela.
     fora de taxonomia/paginação) e a linha diz isso — é o que expõe o item
     parcial quando a listagem já está quebrada.
 - **Pendências**: cada problema com a **correção sugerida** (arquivo e campo).
+- **Pendências aceitas**: pendência que o provider declara aceita (ver abaixo),
+    mostrada com a justificativa e fora da contagem.
+
+### Pendências aceitas (declaradas no arquivo do provider)
+
+Uma pendência pode ser **aceita** — decisão de produto de que o estado atual é o
+correto — desde que o provider diga isso no próprio arquivo de definição, em
+`betor/providers/<slug>.py`:
+
+```python
+# provider-scan: aceita <chave>
+# <justificativa, uma linha de comentário por linha>
+```
+
+- `<chave>` é o identificador do achado (a mensagem da pendência no relatório não
+    muda: o script continua detectando o problema; o que muda é que ele passa a ser
+    impresso em **Pendências aceitas**, com a justificativa, e não conta no
+    **Estado** nem no número de pendências da tabela).
+- A justificativa são as linhas de comentário logo abaixo do marcador; a primeira
+    linha que não for comentário encerra o bloco. Marcador sem justificativa é
+    **ignorado**: aceite sem motivo registrado não suprime nada.
+- Chaves conhecidas: `base_url-query` (`base_url` com query string de propósito).
+
+O aceite vive no código do provider, versionado e revisável no PR — nunca no
+`PROVIDERS.md` (que o script reescreve) nem no script de análise.
 
 ### Depois de gerar
 
@@ -200,6 +225,9 @@ autossuficiente.
 - Não editar código, não corrigir provider, não abrir PR de correção: o produto
     desta skill é o diagnóstico e o `PROVIDERS.md`. Para corrigir as pendências de
     um provider, a skill é **`betor-provider-fix`**.
+- Não afrouxar a régua para "passar": as detecções não mudam de critério. A única
+    forma de uma pendência sair da contagem é o provider declará-la aceita, com
+    justificativa, no próprio arquivo de definição.
 - Não inventar dado: o que a instância não devolveu entra como "não observado
     nesta execução".
 - Não concluir sem comando que sustente: cada pendência precisa de evidência

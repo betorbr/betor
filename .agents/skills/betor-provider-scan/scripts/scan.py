@@ -32,6 +32,7 @@ from typing import Dict, List, Optional
 from urllib.parse import urljoin, urlsplit
 
 from common import (
+    aceites_do_provider,
     CAMINHO_RELATORIO,
     dominios_cf_clearance,
     FlareSolverrError,
@@ -61,6 +62,12 @@ _TAXONOMIA = re.compile(
 class Pendencia:
     descricao: str
     correcao: str
+    chave: str = ""
+    observacao: str = ""
+
+    @property
+    def aceita(self) -> bool:
+        return bool(self.observacao)
 
 
 @dataclass
@@ -110,12 +117,20 @@ class Achado:
         return bool(self.atualizado_em)
 
     @property
+    def pendencias_aceitas(self) -> List[Pendencia]:
+        return [pendencia for pendencia in self.pendencias if pendencia.aceita]
+
+    @property
+    def pendencias_abertas(self) -> List[Pendencia]:
+        return [pendencia for pendencia in self.pendencias if not pendencia.aceita]
+
+    @property
     def estado(self) -> str:
         if not self.analisado:
             return "não analisado"
         if self.redirect or self.home_links == 0:
             return "quebrado"
-        if self.pendencias:
+        if self.pendencias_abertas:
             return "atenção"
         return "ok"
 
@@ -157,6 +172,20 @@ def host_cravado(template: Optional[str], base_url: str) -> Optional[str]:
 
 def barra_duplicada(url: str) -> bool:
     return "//" in url.split("://", 1)[-1]
+
+
+def aplicar_aceites(achado: Achado) -> Achado:
+    """Marca como aceitas as pendências que o provider declara no seu arquivo.
+
+    A fonte é o bloco `# provider-scan: aceita <chave>` do arquivo de definição do
+    provider em `betor/providers/`. Pendência aceita continua no relatório, com a
+    justificativa, mas não conta no estado nem no número de pendências.
+    """
+    aceites = aceites_do_provider(achado.provider)
+    for pendencia in achado.pendencias:
+        if pendencia.chave and pendencia.chave in aceites:
+            pendencia.observacao = aceites[pendencia.chave]
+    return achado
 
 
 def analisar(provider, com_parse: bool, timeout: float, qs: str) -> Achado:
@@ -238,6 +267,7 @@ def analisar(provider, com_parse: bool, timeout: float, qs: str) -> Achado:
                 "apontar `base_url` para a home do site (sem query) e corrigir "
                 "`parse`/`parse_page`, que não reconhecem a listagem; busca continua "
                 "em `search_url`/`search_page_url`",
+                chave="base_url-query",
             )
         )
 
@@ -628,11 +658,17 @@ def linhas_provider(achado: Achado) -> List[str]:
             "- provider ainda não analisado por esta skill; rode "
             f"`scan.py --provider {achado.provider}`"
         )
-    elif not achado.pendencias:
+    elif not achado.pendencias_abertas:
         linhas.append("- nenhuma")
-    for pendencia in achado.pendencias:
+    for pendencia in achado.pendencias_abertas:
         linhas.append(f"- {pendencia.descricao}")
         linhas.append(f"    - correção sugerida: {pendencia.correcao}")
+
+    if achado.pendencias_aceitas:
+        linhas += ["", "**Pendências aceitas**", ""]
+        for pendencia in achado.pendencias_aceitas:
+            linhas.append(f"- {pendencia.descricao}")
+            linhas.append(f"    - observação: {pendencia.observacao}")
     return linhas
 
 
@@ -650,7 +686,7 @@ def montar_relatorio(achados: List[Achado]) -> str:
     for achado in achados:
         linhas.append(
             f"| `{achado.provider}` | {achado.estado} | "
-            f"{achado.atualizado_em or '-'} | {len(achado.pendencias)} |"
+            f"{achado.atualizado_em or '-'} | {len(achado.pendencias_abertas)} |"
         )
 
     for achado in achados:
@@ -728,6 +764,8 @@ def main() -> int:
         )
         for provider in selecionados
     }
+    for achado in novos.values():
+        aplicar_aceites(achado)
     achados = mesclar(anteriores, novos, todos_providers)
 
     if argumentos.json:
@@ -746,10 +784,10 @@ def main() -> int:
             for achado in novos.values():
                 print(
                     f"  {achado.provider:<20} {achado.estado:<14} "
-                    f"{len(achado.pendencias)} pendência(s)"
+                    f"{len(achado.pendencias_abertas)} pendência(s)"
                 )
 
-    return 1 if any(achado.pendencias for achado in novos.values()) else 0
+    return 1 if any(achado.pendencias_abertas for achado in novos.values()) else 0
 
 
 if __name__ == "__main__":

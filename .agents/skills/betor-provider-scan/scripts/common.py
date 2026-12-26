@@ -16,7 +16,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Sequence, Set
+from typing import Dict, Iterable, List, Optional, Sequence, Set
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 os.chdir(_REPO_ROOT)
@@ -34,6 +34,7 @@ CAMINHO_RELATORIO = _REPO_ROOT / "PROVIDERS.md"
 CAMPOS_OBRIGATORIOS: Set[str] = {"magnet_uris", "raw_title"}
 
 _TITULO_404 = re.compile(r"(404|não encontrad|nao encontrad|not found)", re.I)
+_NOTA_MARCADOR = re.compile(r"^\s*#\s*provider-scan:\s*aceita\s+([A-Za-z0-9_-]+)\s*$")
 _LINK = re.compile(r"<GET (\S+)>")
 _STATUS = re.compile(r"'downloader/response_status_count/(\d+)': (\d+)")
 _ITEM = re.compile(r"'provider_slug': ")
@@ -363,6 +364,46 @@ def resolver_campo(nome: str) -> str:
     if chave in ALIASES_CAMPO:
         return ALIASES_CAMPO[chave]
     return chave
+
+
+def caminho_do_provider(slug: str) -> Path:
+    return _REPO_ROOT / "betor" / "providers" / f"{slug.replace('-', '_')}.py"
+
+
+def aceites_do_provider(slug: str) -> Dict[str, str]:
+    """Pendências aceitas pelo provider, com a justificativa de cada uma.
+
+    O provider declara o aceite num comentário do próprio arquivo de definição,
+    no formato:
+
+        # provider-scan: aceita <chave>
+        # <justificativa, linha a linha>
+
+    A justificativa são as linhas de comentário que vêm logo abaixo do marcador;
+    qualquer linha que não seja comentário encerra o bloco. Aceite sem
+    justificativa é ignorado (a pendência continua aberta): suprimir sem
+    explicar por quê não é aceite, é esconder.
+    """
+    arquivo = caminho_do_provider(slug)
+    if not arquivo.exists():
+        return {}
+    aceites: Dict[str, str] = {}
+    chave: Optional[str] = None
+    for linha in arquivo.read_text(encoding="utf-8").splitlines():
+        marcador = _NOTA_MARCADOR.match(linha)
+        if marcador:
+            chave = marcador.group(1)
+            aceites.setdefault(chave, "")
+            continue
+        if chave is None:
+            continue
+        if not linha.strip().startswith("#"):
+            chave = None
+            continue
+        texto = linha.strip().lstrip("#").strip()
+        if texto and not _NOTA_MARCADOR.match(texto):
+            aceites[chave] = f"{aceites[chave]} {texto}".strip()
+    return {aceite: nota for aceite, nota in aceites.items() if nota}
 
 
 def caminho_do_spider(slug: str) -> Path:

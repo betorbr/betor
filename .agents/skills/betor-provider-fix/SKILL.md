@@ -51,6 +51,23 @@ Traduza cada pendência para arquivo e campo antes de editar:
 Se o plano de correção exigir algo além disso, você está fora do escopo — ver a
 seção **Fora de escopo**.
 
+### Quando a pendência certa é "aceitar"
+
+Se o usuário decidir que o estado atual está correto (ex.: a `base_url` com query
+string é intencional para deixar a spider com um único caminho de listagem), a
+entrega é declarar o aceite no arquivo do provider, com a justificativa — é isso que
+suprime a pendência nas próximas análises:
+
+```python
+# provider-scan: aceita base_url-query
+# <por que as URLs ficam assim>
+```
+
+O bloco precisa vir antes da instância do `Provider` no
+`betor/providers/<slug>.py`; marcador sem justificativa é ignorado e a pendência
+continua aberta. A pendência aceita continua aparecendo no `PROVIDERS.md`, agora com
+a observação, e não conta no estado do provider.
+
 ## 2. Criar a branch
 
 A partir da origem (padrão `main`), com a data de hoje:
@@ -70,7 +87,9 @@ direto na branch de origem.
     quebrado, `feat:` se a correção adiciona cobertura/campo novo.
 - Mensagem diz o que mudou no provider/spider, não "ajustes".
 - Não afrouxar a régua para "passar": não altere os scripts/assets do
-    `betor-provider-scan` nem o conjunto de campos obrigatórios.
+    `betor-provider-scan` nem o conjunto de campos obrigatórios. Pendência aceita é
+    declarada no arquivo do provider, com justificativa — nunca desligando a
+detecção.
 - **Testes unitários do projeto entram no escopo**: quando a correção muda o que
     o spider deve produzir (seletor novo, campo novo, URL de página), ajustar os
     testes de `tests/` faz parte do trabalho. O que não vale é apagar assertiva,
