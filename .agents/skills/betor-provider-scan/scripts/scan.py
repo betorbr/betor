@@ -22,10 +22,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
+from urllib.parse import urljoin, urlsplit
 
 from common import (
     CAMINHO_RELATORIO,
@@ -43,6 +46,13 @@ from common import (
 
 MARCADOR_DADOS = "<!-- betor-provider-scan-data"
 FIM_DADOS = "-->"
+
+# Caminhos que todo site usa para taxonomia/paginação: nunca são página de item.
+_TAXONOMIA = re.compile(
+    r"/(page|pagina|generos?|categorias?|tags?|lancamento|autor|author|feed|"
+    r"search|busca|wp-|login|contato|sobre|dmca)/",
+    re.I,
+)
 
 
 @dataclass
@@ -70,8 +80,10 @@ class Achado:
     pagina2_links: Optional[int] = None
     pagina2_itens: Optional[int] = None
     amostra_url: str = ""
+    amostra_origem: str = ""
     amostra_campos: List[str] = field(default_factory=list)
     amostra_faltando: List[str] = field(default_factory=list)
+    home_html_candidatos: Optional[int] = None
     pendencias: List[Pendencia] = field(default_factory=list)
 
     @property
@@ -87,6 +99,31 @@ class Achado:
         if self.pendencias:
             return "atenção"
         return "ok"
+
+
+def candidatos_de_item(html: str, base_url: str) -> List[str]:
+    """URLs do HTML que parecem página de item, das mais linkadas às menos.
+
+    Usado quando a listagem do spider não devolve nada: se o HTML tem links
+    repetidos (imagem, título e rodapé do mesmo post), dá para tirar uma amostra
+    mesmo assim. Taxonomia e paginação ficam de fora; o que sobra é o que o
+    spider deveria ter extraído.
+    """
+    host = urlsplit(base_url).netloc
+    contagem: Counter = Counter()
+    for href in re.findall(r'<a[^>]+href="([^"#]+)"', html or "", re.I):
+        if href.startswith(("mailto:", "javascript:", "magnet:")):
+            continue
+        partes = urlsplit(urljoin(base_url, href))
+        if partes.netloc != host or partes.query:
+            continue
+        if partes.path in ("", "/") or _TAXONOMIA.search(partes.path):
+            continue
+        ultimo = partes.path.rstrip("/").rsplit("/", 1)[-1]
+        if ultimo.count("-") < 2 and len(ultimo) < 20:
+            continue
+        contagem[partes.geturl().rstrip("/") + "/"] += 1
+    return [url for url, _ in contagem.most_common()]
 
 
 def analisar(provider, com_parse: bool, timeout: float) -> Achado:
@@ -121,6 +158,37 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
                 f"a `base_url` devolve página de erro ({achado.titulo!r})",
                 "revisar `base_url`: soft 404 devolve status 200, então o spider "
                 "parseia a página de erro como se fosse conteúdo",
+            )
+        )
+
+    if urlsplit(provider.base_url).query:
+        descricao = (
+            "a `base_url` carrega query string "
+            f"(`{provider.base_url}`), então o spider começa numa página de busca "
+            "e não na home do site"
+        )
+        if com_parse:
+            partes = urlsplit(provider.base_url)
+            raiz = f"{partes.scheme}://{partes.netloc}/"
+            home_raiz = rodar_scrapy_parse(raiz, timeout=timeout)
+            descricao += (
+                f"; a home de verdade ({raiz}) gera {len(home_raiz.links)} link(s) "
+                f"e {home_raiz.itens} item(ns) com o spider atual"
+            )
+            html_raiz = solution(flaresolverr_get(raiz, timeout=timeout)).get(
+                "response", ""
+            )
+            candidatos_raiz = candidatos_de_item(html_raiz, raiz)
+            if candidatos_raiz:
+                descricao += (
+                    f", embora o HTML dela tenha {len(candidatos_raiz)} link(s) de item"
+                )
+        achado.pendencias.append(
+            Pendencia(
+                descricao,
+                "apontar `base_url` para a home do site (sem query) e corrigir "
+                "`parse`/`parse_page`, que não reconhecem a listagem; busca continua "
+                "em `search_url`/`search_page_url`",
             )
         )
 
@@ -160,6 +228,10 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
     home = rodar_scrapy_parse(provider.base_url, timeout=timeout)
     achado.home_links = len(home.links)
     achado.home_itens = home.itens
+    html = solucao.get("response", "")
+    candidatos = candidatos_de_item(html, provider.base_url) if not home.links else []
+    if candidatos:
+        achado.home_html_candidatos = len(candidatos)
     if not home.links and not home.itens:
         achado.pendencias.append(
             Pendencia(
@@ -169,11 +241,23 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
             )
         )
     elif not home.links:
+        descricao = "a home não gerou links de item (seletor de listagem não casou)"
+        if candidatos:
+            descricao += (
+                f"; o HTML da home tem {len(candidatos)} link(s) de item, então o "
+                "dado está lá e o XPath é que não casa"
+            )
+        if home.itens:
+            descricao += (
+                "; como o `parse` não reconheceu a listagem, a home caiu em "
+                "`parse_item` e virou um item"
+            )
         achado.pendencias.append(
             Pendencia(
-                "a home não gerou links de item (seletor de listagem não casou)",
-                "revisar os XPath de `parse_page`; se o site trocou de tema, os "
-                "seletores precisam ser refeitos",
+                descricao,
+                "revisar a condição de `parse` (que separa listagem de item) e os "
+                "XPath de `parse_page`; se o site trocou de tema, os seletores "
+                "precisam ser refeitos",
             )
         )
 
@@ -196,25 +280,47 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
             )
         )
     elif achado.pagina2_links == 0 and achado.pagina2_itens:
-        achado.pendencias.append(
-            Pendencia(
-                f"a página 2 ({achado.pagina2_url}) foi parseada como item",
-                "`page_url` provavelmente aponta para página de erro (status 200) "
-                "ou para uma URL de item; ajustar para o formato real do site",
+        if not home.links:
+            descricao = (
+                f"a página 2 ({achado.pagina2_url}) também foi parseada como item: "
+                "o `parse` não reconhece listagem em nenhuma das duas páginas"
             )
-        )
+            correcao = (
+                "corrigir primeiro a listagem (condição de `parse` e XPath de "
+                "`parse_page`); o problema não está no template de `page_url`"
+            )
+        else:
+            descricao = (
+                f"a página 2 ({achado.pagina2_url}) foi parseada como item"
+            )
+            correcao = (
+                "`page_url` provavelmente aponta para página de erro (status 200) "
+                "ou para uma URL de item; ajustar para o formato real do site"
+            )
+        achado.pendencias.append(Pendencia(descricao, correcao))
 
     if home.links:
         achado.amostra_url = home.links[0]
+        achado.amostra_origem = "home"
+    elif candidatos:
+        achado.amostra_url = candidatos[0]
+        achado.amostra_origem = "html"
+    if achado.amostra_url:
         amostra = rodar_scrapy_parse(achado.amostra_url, timeout=timeout)
         achado.amostra_campos = sorted(amostra.campos)
         achado.amostra_faltando = sorted(amostra.campos_faltando)
         if achado.amostra_faltando:
+            origem = (
+                " (URL tirada do HTML da home, já que a listagem não devolveu links)"
+                if achado.amostra_origem == "html"
+                else ""
+            )
             achado.pendencias.append(
                 Pendencia(
                     "item de amostra saiu parcial (sem "
                     + ", ".join(achado.amostra_faltando)
-                    + ")",
+                    + ")"
+                    + origem,
                     "revisar os XPath de `parse_item` — quando falta conteúdo mas "
                     "os magnetes vêm, o tema mudou só na parte de informações",
                 )
@@ -259,9 +365,7 @@ def mesclar(
         elif provider.slug in anteriores:
             resultado.append(anteriores[provider.slug])
         else:
-            resultado.append(
-                Achado(provider=provider.slug, base_url=provider.base_url)
-            )
+            resultado.append(Achado(provider=provider.slug, base_url=provider.base_url))
     return resultado
 
 
@@ -288,7 +392,9 @@ def linhas_provider(achado: Achado) -> List[str]:
         sufixo = " (redirect)" if achado.redirect else ""
         linhas.append(f"- **URL final**: `{achado.url_final}`{sufixo}")
     if achado.status_http is not None:
-        linhas.append(f"- **Resposta**: {achado.status_http} — {achado.mensagem or '-'}")
+        linhas.append(
+            f"- **Resposta**: {achado.status_http} — {achado.mensagem or '-'}"
+        )
     if achado.titulo:
         linhas.append(f"- **Título**: {achado.titulo}")
     cookies = ", ".join(f"`{cookie}`" for cookie in achado.cf_cookie) or "-"
@@ -297,9 +403,14 @@ def linhas_provider(achado: Achado) -> List[str]:
         f"(cookie: {cookies}; provider: `{achado.cf_configurado or '-'}`)"
     )
     if achado.home_links is not None:
+        extra = (
+            f" (o HTML tem {achado.home_html_candidatos} link(s) de item)"
+            if achado.home_html_candidatos
+            else ""
+        )
         linhas.append(
             f"- **Listagem (home)**: {achado.home_links} links, "
-            f"{achado.home_itens} itens"
+            f"{achado.home_itens} itens{extra}"
         )
     if achado.pagina2_links is not None:
         linhas.append(
@@ -308,7 +419,12 @@ def linhas_provider(achado: Achado) -> List[str]:
         )
     if achado.amostra_url:
         campos = ", ".join(f"`{campo}`" for campo in achado.amostra_campos) or "-"
-        linhas.append(f"- **Item de amostra**: `{achado.amostra_url}`")
+        nota = (
+            " (URL tirada do HTML da home; a listagem não devolveu links)"
+            if achado.amostra_origem == "html"
+            else ""
+        )
+        linhas.append(f"- **Item de amostra**: `{achado.amostra_url}`{nota}")
         linhas.append(f"- **Campos do item**: {campos}")
 
     linhas += ["", "**Pendências**", ""]
@@ -411,7 +527,11 @@ def main() -> int:
     achados = mesclar(anteriores, novos, todos_providers)
 
     if argumentos.json:
-        print(json.dumps([asdict(achado) for achado in achados], indent=2, ensure_ascii=False))
+        print(
+            json.dumps(
+                [asdict(achado) for achado in achados], indent=2, ensure_ascii=False
+            )
+        )
     else:
         relatorio = montar_relatorio(achados)
         if argumentos.stdout:

@@ -82,9 +82,13 @@ Nada de texto introdutório antes da tabela.
 - **Domínio**: `base_url`, URL final depois dos redirects (FlareSolverr).
 - **cf_clearance**: o que o provider declara vs. o `domain` do cookie
     `cf_clearance` observado.
-- **Listagem (home)**: quantos links o próprio spider extraiu.
+- **Listagem (home)**: quantos links o próprio spider extraiu; quando ele não
+    extrai nenhum, o número de links de item que o HTML da home tem (se houver).
 - **Paginação**: `get_page_url(2)` e quantos links/itens ela gerou.
-- **Item de amostra**: primeiro link da home, com os campos extraídos.
+- **Item de amostra**: primeiro link da home, com os campos extraídos. Se a home
+    não devolveu links, a amostra é tirada do HTML da home (link mais repetido,
+    fora de taxonomia/paginação) e a linha diz isso — é o que expõe o item
+    parcial quando a listagem já está quebrada.
 - **Pendências**: cada problema com a **correção sugerida** (arquivo e campo).
 
 ### Depois de gerar
@@ -165,6 +169,8 @@ poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py --pr
 | `cf_clearance` divergente | o provider aponta para o domínio antigo do cookie (a chave do Redis não bate) | `cf_clearance_domain` = `domain` do cookie |
 | site emite `cf_clearance`, provider não declara | nunca usa a via "clearance em cache" | declarar o campo (decisão de produto) |
 | home sem links | `parse_page` não casou | XPath da listagem (tema novo) |
+| home sem links, mas o HTML tem links de item | o dado está na página; o XPath é que não casa | XPath de `parse_page`; se a home virou um item, a condição de `parse` também |
+| `base_url` com query string, ou home parseada como item | spider começa numa página de busca e/ou o `parse` não reconhece listagem | `base_url` = home (sem query) e corrigir a condição de `parse` |
 | página 2 sem links, ou parseada como item | template de paginação errado, ou página de erro com status 200 | corrigir `page_url` para o formato real |
 | item de amostra parcial | XPath de `parse_item` | revisar os seletores dos campos faltando |
 | campo esperado não extraído, mas o valor está no HTML | seletor do campo | apontar arquivo:linha do `add_xpath` ou o bloco `extract_fields` |
