@@ -9,9 +9,12 @@ mudou de domínio, etc.).
 > `.env` preenchido, egg publicado), o requisito vem logo acima dele.
 
 > Este guia é a base da skill **`provider-scan`** (`.agents/skills/provider-scan/`),
-> que empacota esses comandos em scripts. Para uma varredura de todos os
-> providers:
+> que empacota esses comandos em scripts e escreve o relatório `PROVIDERS.md` na
+> raiz, com status e pendências de cada provider:
 > `poetry run python .agents/skills/provider-scan/scripts/scan.py`
+>
+> Para diagnosticar um cenário (uma URL e o que ela deveria listar):
+> `poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --url <url> --esperado <url>`
 
 ---
 
