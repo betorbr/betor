@@ -94,3 +94,28 @@ saída padrão (é o que os scripts desta skill fazem).
     `Just a moment...` é desafio Cloudflare (caminho do FlareSolverr).
 - `ScrapyDeprecationWarning: ... requires a spider argument` → aviso do Scrapy
     sobre assinatura de middlewares/extensions, pré-existente.
+
+## Conferir valores esperados de campo
+
+Quando se sabe o que a página deveria entregar (título original, idiomas,
+qualidade, IMDb), a comparação é por campo e passa por normalização, porque o
+valor no item não é o texto da página:
+
+- `languages` é conjunto de siglas (`portugues e ingles` → `{pt, en}`);
+- `qualitys` é conjunto de valores do enum de qualidade, sem pontuação
+    (`WEB-DL` → `WEBDL`, e `WEB-DL 1080p` → `WEBDL-1080p`);
+- texto (título, `imdb_id`) compara sem caixa e sem acento.
+
+Três resultados possíveis, com causas diferentes:
+
+| Resultado | Leitura |
+|---|---|
+| campo igual ao esperado | seletor do campo está certo |
+| campo **não extraído**, mas o valor esperado aparece no HTML bruto | o dado está na página e o XPath não pegou: seletor |
+| campo **não extraído** e o valor não aparece no HTML | página errada, dado em JavaScript, ou item que não tem esse dado |
+| campo extraído, mas diferente | o seletor pegou outro trecho, ou o esperado é mais específico do que o campo modela (qualidade sem resolução, idioma com variante) |
+
+O lugar da correção é o trecho do spider que alimenta o campo: um `add_xpath`
+dedicado (que aparece no arquivo do spider com a linha e o XPath) ou o bloco de
+`extract_fields`, quando o campo vem do texto corrido de "informações" — nesse
+caso o que precisa ser revisto é o XPath que monta essa lista de textos.

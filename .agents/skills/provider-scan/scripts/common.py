@@ -7,10 +7,12 @@ não confiam nisso: mudam para a raiz do repositório (onde ficam `.env`,
 
 from __future__ import annotations
 
+import ast
 import os
 import re
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -130,6 +132,7 @@ class ResultadoParse:
     links: List[str] = field(default_factory=list)
     itens: int = 0
     campos: Set[str] = field(default_factory=set)
+    itens_dados: List[Dict[str, object]] = field(default_factory=list)
     status: Dict[int, int] = field(default_factory=dict)
     saida: str = ""
 
@@ -188,10 +191,36 @@ def rodar_scrapy_parse(
         int(codigo): int(quantidade) for codigo, quantidade in _STATUS.findall(saida)
     }
     resultado.itens = len(_ITEM.findall(saida))
-    if "# Scraped Items" in saida:
+    resultado.itens_dados = extrair_itens(saida)
+    if resultado.itens_dados:
+        resultado.campos = {
+            campo for item in resultado.itens_dados for campo in item.keys()
+        }
+    elif "# Scraped Items" in saida:
         bloco_itens = saida.split("# Scraped Items", 1)[1].split("# Requests", 1)[0]
         resultado.campos = set(_CAMPO.findall(bloco_itens))
     return resultado
+
+
+def extrair_itens(saida: str) -> List[Dict[str, object]]:
+    """Recupera os itens impressos pelo `scrapy parse`.
+
+    A saída é `pprint` de objetos Python (com enums no meio, tipo
+    `<QualityEnum.webdl: 'WEBDL'>`): normaliza os enums para string e avalia.
+    """
+    if "# Scraped Items" not in saida:
+        return []
+    bloco = saida.split("# Scraped Items", 1)[1].split("# Requests", 1)[0]
+    linhas = bloco.splitlines()
+    inicio = next((i for i, linha in enumerate(linhas) if linha.startswith("[")), None)
+    if inicio is None:
+        return []
+    recorte = re.sub(r"<[A-Za-z_.]+: '([^']*)'>", r"'\1'", "\n".join(linhas[inicio:]))
+    try:
+        itens = ast.literal_eval(recorte.strip())
+    except (SyntaxError, ValueError):
+        return []
+    return [item for item in itens if isinstance(item, dict)]
 
 
 # --------------------------------------------------------------------------
@@ -225,3 +254,123 @@ def normalizar_urls(urls: Iterable[str], base: str) -> Set[str]:
             except Exception:  # noqa: BLE001
                 continue
     return normalizadas
+
+
+# --------------------------------------------------------------------------
+# comparação de campos esperados x extraídos
+# --------------------------------------------------------------------------
+
+ALIASES_CAMPO = {
+    "titulo": "title",
+    "título": "title",
+    "title": "title",
+    "titulo_original": "title",
+    "titulo_traduzido": "translated_title",
+    "translated_title": "translated_title",
+    "raw_title": "raw_title",
+    "audio": "languages",
+    "áudio": "languages",
+    "idiomas": "languages",
+    "languages": "languages",
+    "qualidade": "qualitys",
+    "quality": "qualitys",
+    "qualitys": "qualitys",
+    "imdb": "imdb_id",
+    "imdb_id": "imdb_id",
+    "magnet": "magnet_uris",
+    "magnet_uris": "magnet_uris",
+}
+
+ALIASES_IDIOMA = {
+    "pt": "pt",
+    "ptbr": "pt",
+    "portugues": "pt",
+    "br": "pt",
+    "en": "en",
+    "ingles": "en",
+    "english": "en",
+    "es": "es",
+    "espanhol": "es",
+    "spanish": "es",
+}
+
+
+def normalizar_texto(valor: object) -> str:
+    texto = unicodedata.normalize("NFKD", str(valor))
+    texto = "".join(caractere for caractere in texto if not unicodedata.combining(caractere))
+    return re.sub(r"\s+", " ", texto).strip().lower()
+
+
+def normalizar_conjunto(valor: object, aliases: Dict[str, str]) -> Set[str]:
+    if isinstance(valor, (set, list, tuple)):
+        tokens = [str(item) for item in valor]
+    else:
+        tokens = re.split(r"[,;/&]|\s+e\s+", str(valor))
+    normalizados = set()
+    for token in tokens:
+        chave = re.sub(r"[^a-z0-9]", "", normalizar_texto(token))
+        if not chave:
+            continue
+        normalizados.add(aliases.get(chave, chave))
+    return normalizados
+
+
+def normalizar_qualidades(valor: object) -> Set[str]:
+    if isinstance(valor, (set, list, tuple)):
+        tokens = [str(item) for item in valor]
+    else:
+        tokens = [str(valor)]
+    return {
+        re.sub(r"[^a-z0-9]", "", normalizar_texto(token))
+        for token in tokens
+        if re.sub(r"[^a-z0-9]", "", normalizar_texto(token))
+    }
+
+
+def normalizar_campo(campo: str, valor: object) -> Set[str]:
+    if campo == "languages":
+        return normalizar_conjunto(valor, ALIASES_IDIOMA)
+    if campo == "qualitys":
+        return normalizar_qualidades(valor)
+    if campo == "imdb_id":
+        return {normalizar_texto(valor)}
+    return normalizar_conjunto(valor, {})
+
+
+def resolver_campo(nome: str) -> str:
+    chave = normalizar_texto(nome).replace(" ", "_")
+    if chave in ALIASES_CAMPO:
+        return ALIASES_CAMPO[chave]
+    return chave
+
+
+def caminho_do_spider(slug: str) -> Path:
+    return _REPO_ROOT / "betor_scrapy" / "spiders" / f"{slug.replace('-', '_')}.py"
+
+
+def linhas_do_spider(slug: str, campo: str) -> List[str]:
+    """Trechos do spider que alimentam o campo (para apontar o seletor)."""
+    arquivo = caminho_do_spider(slug)
+    if not arquivo.exists():
+        return []
+    linhas = arquivo.read_text().splitlines()
+    achados = []
+    for numero, linha in enumerate(linhas, 1):
+        if f'"{campo}"' not in linha:
+            continue
+        trecho = [linha]
+        while ")" not in trecho[-1] and len(trecho) < 4:
+            proxima = numero - 1 + len(trecho)
+            if proxima >= len(linhas):
+                break
+            trecho.append(linhas[proxima])
+        achados.append(
+            f"{arquivo.name}:{numero}: "
+            + " ".join(parte.strip() for parte in trecho)
+        )
+    return achados
+
+
+def spider_usa_extract_fields(slug: str) -> bool:
+    arquivo = caminho_do_spider(slug)
+    return arquivo.exists() and "extract_fields" in arquivo.read_text()

@@ -12,19 +12,19 @@ relatório `PROVIDERS.md` na raiz do repositório (que é commitado).
 Saídas possíveis:
 
 1. **Relatório de status** (`PROVIDERS.md`): uma seção por provider, com estado,
-   evidências e pendências.
+    evidências e pendências.
 2. **Diagnóstico de cenário** (texto): uma URL específica, o que se espera dela e
-   onde está quebrando.
+    onde está quebrando.
 
 ## Pré-requisitos
 
 - `FLARESOLVERR_BASE_URL` definido no `.env`. **Se não estiver, pare e peça a URL
-  da instância ao usuário** — sem isso não há descoberta de domínio nem de
-  `cf_clearance`.
+    da instância ao usuário** — sem isso não há descoberta de domínio nem de
+    `cf_clearance`.
 - Instância no ar: `curl -s "$FLARESOLVERR_BASE_URL/"` responde
-  `{"msg": "FlareSolverr is ready!"...}`.
+    `{"msg": "FlareSolverr is ready!"...}`.
 - Rodar da raiz do repositório com `poetry run python` (`scrapy parse` depende de
-  `.env`, `scrapy.cfg` e do venv).
+    `.env`, `scrapy.cfg` e do venv).
 
 ## Fluxo A — relatório de status (default)
 
@@ -53,10 +53,10 @@ commitar: `--stdout`. Para uso programático: `--json`.
 ### O que cada provider do relatório traz
 
 - **Estado**: `ok`, `atenção` ou `quebrado` (redirect de domínio ou home sem
-  nenhum link = quebrado).
+    nenhum link = quebrado).
 - **Domínio**: `base_url`, URL final depois dos redirects (FlareSolverr).
 - **cf_clearance**: o que o provider declara vs. o `domain` do cookie
-  `cf_clearance` observado.
+    `cf_clearance` observado.
 - **Listagem (home)**: quantos links o próprio spider extraiu.
 - **Paginação**: `get_page_url(2)` e quantos links/itens ela gerou.
 - **Item de amostra**: primeiro link da home, com os campos extraídos.
@@ -66,7 +66,7 @@ commitar: `--stdout`. Para uso programático: `--json`.
 
 1. Revisar o diff de `PROVIDERS.md`.
 2. Commitar o relatório (nunca em `main`): branch própria, mensagem
-   `docs: update provider status report` (ou `chore:`), e PR.
+    `docs: update provider status report` (ou `chore:`), e PR.
 3. Resumir no chat os providers `quebrado`/`atenção` e o que fazer em cada um.
 
 ## Fluxo B — diagnóstico de cenário
@@ -93,16 +93,42 @@ cookies, HTML bruto) e `scrapy parse` (o que o spider de fato extraiu) — e cru
 Também aponta item parcial (falta de `raw_title`, `magnet_uris`, ...), `cf_clearance`
 emitido e páginas que não extraíram nada.
 
+### Campos esperados (página de item)
+
+Quando o pedido diz **o que cada campo deveria ter**, passe um `--campo` por
+campo (`campo=valor`, repetível):
+
+```bash
+poetry run python .agents/skills/provider-scan/scripts/diagnostico.py \
+    --url https://provider.tld/item-a/ \
+    --campo 'title=Título Original' \
+    --campo 'audio=portugues e ingles' \
+    --campo 'qualidade=WEB-DL' \
+    --campo 'imdb_id=tt00000000'
+```
+
+Apelidos aceitos: `titulo`/`title`/`titulo_original`, `titulo_traduzido`,
+`audio`/`idiomas`/`languages`, `qualidade`/`quality`/`qualitys`,
+`imdb`/`imdb_id`, `magnet`/`magnet_uris`. A comparação normaliza: idiomas viram
+siglas (`portugues` → `pt`, `ingles` → `en`), qualidade perde pontuação
+(`WEB-DL` = `WEBDL`) e texto ignora caixa/acento.
+
+Para cada campo o relatório dá: `ok`, **campo não extraído** ou **valor
+diferente**; se o valor esperado aparece no HTML bruto, a causa é o seletor (o
+dado está lá, o spider não pegou); se não aparece, é página errada/JS. Junto vai
+o trecho do spider que alimenta o campo (arquivo:linha e o XPath), que é o que
+deve ser corrigido — a skill só aponta.
+
+Para uma página de item, conferindo só a forma do item:
+
+```bash
+poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --url <url-do-item>
+```
+
 Para varrer o provider inteiro (home x página N, com a sobreposição de links):
 
 ```bash
 poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --provider <slug>
-```
-
-Para uma página de item, conferindo os campos:
-
-```bash
-poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --url <url-do-item>
 ```
 
 ## Como transformar achado em pendência
@@ -115,6 +141,8 @@ poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --url <url
 | home sem links | `parse_page` não casou | XPath da listagem (tema novo) |
 | página 2 sem links, ou parseada como item | template de paginação errado, ou página de erro com status 200 | corrigir `page_url` para o formato real |
 | item de amostra parcial | XPath de `parse_item` | revisar os seletores dos campos faltando |
+| campo esperado não extraído, mas o valor está no HTML | seletor do campo | apontar arquivo:linha do `add_xpath` ou o bloco `extract_fields` |
+| campo saiu diferente do esperado | seletor pegou outro trecho, ou o esperado é mais específico que o campo modela | revisar o XPath do campo (e a expectativa) |
 | `//` no `page_url` | `base_url` com barra final | `base_url` sem barra final |
 | host antigo cravado fora do provider | URL montada à mão em extension/spider | derivar de `spider.provider.base_url` |
 
@@ -126,10 +154,10 @@ Referência para fundamentar cada linha (e citar no relatório):
 ## Regras
 
 - Não editar código, não corrigir provider, não abrir PR de correção: o produto
-  desta skill é o diagnóstico e o `PROVIDERS.md`.
+    desta skill é o diagnóstico e o `PROVIDERS.md`.
 - Não inventar dado: o que a instância não devolveu entra como "não observado
-  nesta execução".
+    nesta execução".
 - Não concluir sem comando que sustente: cada pendência precisa de evidência
-  (status, título, contagem, domínio de cookie) que o relatório mostra.
+    (status, título, contagem, domínio de cookie) que o relatório mostra.
 - `scrapy parse` não passa pelas pipelines: o diagnóstico nunca grava em
-  `raw_items`/`job_monitors` (só com `--pipelines`, que esta skill não usa).
+    `raw_items`/`job_monitors` (só com `--pipelines`, que esta skill não usa).

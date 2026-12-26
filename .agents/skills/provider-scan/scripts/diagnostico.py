@@ -1,8 +1,10 @@
 #!/usr/bin/env python
 """Diagnóstico de um cenário: uma URL e o que ela deveria produzir.
 
-Compara o que o spider extrai com o que se espera, e diz onde está a falha:
-no seletor do spider, na paginação/URL, ou no provider (Cloudflare/domínio).
+Cruza duas leituras da mesma página — FlareSolverr (status, título, cookies,
+HTML bruto) e `scrapy parse` (o que o spider de fato extraiu) — e diz onde está a
+falha: no seletor do spider, na paginação/URL, no provider (Cloudflare/domínio)
+ou no dado esperado.
 
 Não altera código: só observa e relata.
 
@@ -13,32 +15,48 @@ Uso:
         --esperado https://provider.tld/item-a/ \\
         --esperado https://provider.tld/item-b/
 
+    # o que esta página de item deveria capturar em cada campo?
+    poetry run python .agents/skills/provider-scan/scripts/diagnostico.py \\
+        --url https://provider.tld/item-a/ \\
+        --campo title="Título Original" \\
+        --campo audio="portugues e ingles" \\
+        --campo qualidade="WEB-DL" \\
+        --campo imdb_id=tt00000000
+
     # um provider inteiro (home x página 2)
     poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --provider bludv
-
-    # uma página de item, conferindo os campos
-    poetry run python .agents/skills/provider-scan/scripts/diagnostico.py \\
-        --url https://provider.tld/item-a/
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Dict, List, Optional, Set
 
 from common import (
     dominios_cf_clearance,
     flaresolverr_get,
+    linhas_do_spider,
+    normalizar_campo,
+    normalizar_texto,
     parece_404,
+    resolver_campo,
     rodar_scrapy_parse,
+    spider_usa_extract_fields,
     selecionar_providers,
     solution,
     titulo_da_pagina,
     url_pagina,
 )
+
+_NOMES_IDIOMA = {
+    "pt": ("portugues", "portuguese", "dublado", "ptbr", "pt-br"),
+    "en": ("ingles", "english", "dual audio", "dual"),
+    "es": ("espanhol", "spanish"),
+}
 
 
 @dataclass
@@ -57,8 +75,29 @@ class Comparacao:
 
 
 @dataclass
+class ComparacaoCampo:
+    campo: str
+    esperado: str
+    extraido: List[str]
+    normalizado: List[str]
+    ok: bool
+    no_html: bool
+
+    @property
+    def veredito(self) -> str:
+        if self.ok:
+            return "ok"
+        if not self.extraido:
+            return "campo não extraído"
+        if self.no_html:
+            return "valor está no HTML, mas saiu diferente"
+        return "valor não aparece no HTML"
+
+
+@dataclass
 class Diagnostico:
     url: str
+    provider: str = ""
     status: Optional[int] = None
     url_final: str = ""
     mensagem: str = ""
@@ -72,6 +111,7 @@ class Diagnostico:
     campos: List[str] = field(default_factory=list)
     campos_faltando: List[str] = field(default_factory=list)
     comparacoes: List[Comparacao] = field(default_factory=list)
+    comparacoes_campo: List[ComparacaoCampo] = field(default_factory=list)
     sugestoes: List[str] = field(default_factory=list)
 
     @property
@@ -85,8 +125,31 @@ class Diagnostico:
         return "nada extraído"
 
 
-def diagnosticar(url: str, esperados: List[str], timeout: float) -> Diagnostico:
-    diagnostico = Diagnostico(url=url)
+def evidencia_no_html(campo: str, esperado: str, html: str) -> bool:
+    """O valor esperado (ou um sinônimo dele) aparece no HTML bruto?"""
+    html_texto = normalizar_texto(html)
+    html_sem_pontuacao = re.sub(r"[^a-z0-9]", "", html_texto)
+    if campo == "languages":
+        for idioma in normalizar_campo("languages", esperado):
+            nomes = _NOMES_IDIOMA.get(idioma, (idioma,))
+            if any(normalizar_texto(nome) in html_texto for nome in nomes):
+                return True
+        return False
+    esperado_normalizado = normalizar_texto(esperado)
+    if esperado_normalizado and esperado_normalizado in html_texto:
+        return True
+    esperado_sem_pontuacao = re.sub(r"[^a-z0-9]", "", esperado_normalizado)
+    return bool(esperado_sem_pontuacao) and esperado_sem_pontuacao in html_sem_pontuacao
+
+
+def diagnosticar(
+    url: str,
+    esperados: List[str],
+    campos: List[str],
+    timeout: float,
+    provider: str = "",
+) -> Diagnostico:
+    diagnostico = Diagnostico(url=url, provider=provider)
 
     payload = flaresolverr_get(url, timeout=timeout)
     solucao = solution(payload)
@@ -105,6 +168,9 @@ def diagnosticar(url: str, esperados: List[str], timeout: float) -> Diagnostico:
     diagnostico.campos = sorted(parse.campos)
     diagnostico.campos_faltando = sorted(parse.campos_faltando)
     diagnostico.status_scrapy = parse.status_resumo
+    if not diagnostico.provider and parse.itens_dados:
+        # o próprio loader grava provider_slug em todo item
+        diagnostico.provider = str(parse.itens_dados[0].get("provider_slug") or "")
 
     links_normalizados = {link.rstrip("/") for link in parse.links}
     for esperado in esperados:
@@ -115,6 +181,36 @@ def diagnosticar(url: str, esperados: List[str], timeout: float) -> Diagnostico:
                 no_html=esperado.rstrip("/") in html.replace("&amp;", "&"),
             )
         )
+
+    for definicao in campos:
+        if "=" not in definicao:
+            raise SystemExit(
+                f"--campo inválido: {definicao!r}. Use --campo campo=valor"
+            )
+        nome, valor_esperado = definicao.split("=", 1)
+        campo = resolver_campo(nome)
+        esperado = normalizar_campo(campo, valor_esperado.strip())
+        extraido: List[str] = []
+        normalizado: Set[str] = set()
+        for item in parse.itens_dados:
+            if campo not in item:
+                continue
+            valor = item[campo]
+            normalizado |= normalizar_campo(campo, valor)
+            brutos = valor if isinstance(valor, (set, list, tuple)) else [valor]
+            for bruto in brutos:
+                texto = str(bruto)
+                if texto not in extraido:
+                    extraido.append(texto)
+        comparacao = ComparacaoCampo(
+            campo=campo,
+            esperado=valor_esperado.strip(),
+            extraido=extraido,
+            normalizado=sorted(normalizado),
+            ok=bool(esperado) and esperado == normalizado,
+            no_html=evidencia_no_html(campo, valor_esperado.strip(), html),
+        )
+        diagnostico.comparacoes_campo.append(comparacao)
 
     if diagnostico.pagina_de_erro:
         diagnostico.sugestoes.append(
@@ -147,6 +243,27 @@ def diagnosticar(url: str, esperados: List[str], timeout: float) -> Diagnostico:
                 f"`{comparacao.esperado}` não existe na página: conferir se a URL "
                 "testada é a certa (paginação/domínio) e se o item saiu do ar"
             )
+    for comparacao in diagnostico.comparacoes_campo:
+        if comparacao.ok:
+            continue
+        if not comparacao.extraido:
+            diagnostico.sugestoes.append(
+                f"`{comparacao.campo}` não foi extraído"
+                + (
+                    ": o valor esperado aparece no HTML, então o seletor é o "
+                    "problema (o dado está lá, o spider não pegou)"
+                    if comparacao.no_html
+                    else ": e o valor esperado não aparece no HTML — conferir se a "
+                    "página é a certa e se o dado não vem por JavaScript"
+                )
+            )
+        elif comparacao.no_html:
+            diagnostico.sugestoes.append(
+                f"`{comparacao.campo}` saiu como {comparacao.extraido} em vez de "
+                f"{comparacao.esperado!r}: ou o seletor pegou outro trecho do "
+                "HTML, ou o esperado é mais específico do que o campo modela "
+                "(ex.: qualidade sem resolução, idioma com variante)"
+            )
     if diagnostico.cf_cookie:
         diagnostico.sugestoes.append(
             "site emite `cf_clearance` ("
@@ -165,7 +282,7 @@ def imprimir(diagnostico: Diagnostico) -> None:
         and diagnostico.url_final.rstrip("/") != diagnostico.url.rstrip("/")
     ):
         final = f" -> {diagnostico.url_final}"
-    print(f"Resposta: {diagnostico.status} {final} ({diagnostico.mensagem or '-'})")
+    print(f"Resposta: {diagnostico.status}{final} ({diagnostico.mensagem or '-'})")
     print(f"Título: {diagnostico.titulo or '-'}")
     if diagnostico.pagina_de_erro:
         print("  ! título indica página de erro (soft 404)")
@@ -187,9 +304,29 @@ def imprimir(diagnostico: Diagnostico) -> None:
         print(f"  ... (+{len(diagnostico.links) - 5} links)")
 
     if diagnostico.comparacoes:
-        print("\nesperado vs. extraído:")
+        print("\nesperado vs. extraído (links):")
         for comparacao in diagnostico.comparacoes:
             print(f"  [{comparacao.veredito}] {comparacao.esperado}")
+
+    if diagnostico.comparacoes_campo:
+        print("\nesperado vs. extraído (campos):")
+        for comparacao in diagnostico.comparacoes_campo:
+            extraido = ", ".join(comparacao.extraido) or "-"
+            print(
+                f"  [{comparacao.veredito}] {comparacao.campo}: "
+                f"esperado {comparacao.esperado!r} | extraído: {extraido}"
+            )
+            if comparacao.ok:
+                continue
+            seletores = linhas_do_spider(diagnostico.provider, comparacao.campo)
+            for linha in seletores:
+                print(f"      seletor no spider: {linha}")
+            if not seletores and spider_usa_extract_fields(diagnostico.provider):
+                print(
+                    "      seletor no spider: campo vem do bloco "
+                    "`extract_fields` (texto das informações), não de um "
+                    "add_xpath dedicado"
+                )
 
     if diagnostico.sugestoes:
         print("\ndiagnóstico:")
@@ -197,6 +334,52 @@ def imprimir(diagnostico: Diagnostico) -> None:
             print(f"  - {sugestao}")
     else:
         print("\ndiagnóstico: cenário bateu — nada a apontar.")
+
+
+def serializar(diagnostico: Diagnostico) -> Dict[str, object]:
+    dados: Dict[str, object] = {
+        campo: getattr(diagnostico, campo)
+        for campo in (
+            "url",
+            "provider",
+            "status",
+            "url_final",
+            "titulo",
+            "pagina_de_erro",
+            "cf_cookie",
+            "tamanho_html",
+            "status_scrapy",
+            "links",
+            "itens",
+            "campos",
+            "campos_faltando",
+            "tipo_pagina",
+            "sugestoes",
+        )
+    }
+    dados["comparacoes"] = [
+        {
+            "esperado": comparacao.esperado,
+            "nos_links": comparacao.nos_links,
+            "no_html": comparacao.no_html,
+            "veredito": comparacao.veredito,
+        }
+        for comparacao in diagnostico.comparacoes
+    ]
+    dados["comparacoes_campo"] = [
+        {
+            "campo": comparacao.campo,
+            "esperado": comparacao.esperado,
+            "extraido": comparacao.extraido,
+            "extraido_normalizado": comparacao.normalizado,
+            "ok": comparacao.ok,
+            "no_html": comparacao.no_html,
+            "veredito": comparacao.veredito,
+            "seletores": linhas_do_spider(diagnostico.provider, comparacao.campo),
+        }
+        for comparacao in diagnostico.comparacoes_campo
+    ]
+    return dados
 
 
 def main() -> int:
@@ -207,6 +390,16 @@ def main() -> int:
         action="append",
         default=[],
         help="URL que a página deveria produzir (pode repetir).",
+    )
+    parser.add_argument(
+        "--campo",
+        action="append",
+        default=[],
+        help=(
+            "campo=valor esperado no item, ex.: --campo title=\"I Swear\" "
+            "--campo audio=\"portugues e ingles\" --campo qualidade=WEB-DL "
+            "--campo imdb_id=tt00000000"
+        ),
     )
     parser.add_argument(
         "--provider",
@@ -226,53 +419,30 @@ def main() -> int:
     if not argumentos.url and not argumentos.provider:
         parser.error("informe --url ou --provider")
 
-    urls: List[str] = []
+    alvos: List[tuple[str, str]] = []
     if argumentos.url:
-        urls.append(argumentos.url)
-    for provider in selecionar_providers(argumentos.provider) if argumentos.provider else []:
-        urls.append(provider.base_url)
-        urls.append(url_pagina(provider, argumentos.pagina))
+        alvos.append((argumentos.url, ""))
+    for provider in (
+        selecionar_providers(argumentos.provider) if argumentos.provider else []
+    ):
+        alvos.append((provider.base_url, provider.slug))
+        alvos.append((url_pagina(provider, argumentos.pagina), provider.slug))
 
     diagnosticos = [
-        diagnosticar(url, argumentos.esperado, argumentos.timeout) for url in urls
+        diagnosticar(
+            url,
+            argumentos.esperado,
+            argumentos.campo,
+            argumentos.timeout,
+            provider=slug,
+        )
+        for url, slug in alvos
     ]
 
     if argumentos.json:
         print(
             json.dumps(
-                [
-                    {
-                        **{
-                            campo: getattr(diagnostico, campo)
-                            for campo in (
-                                "url",
-                                "status",
-                                "url_final",
-                                "titulo",
-                                "pagina_de_erro",
-                                "cf_cookie",
-                                "tamanho_html",
-                                "status_scrapy",
-                                "links",
-                                "itens",
-                                "campos",
-                                "campos_faltando",
-                                "tipo_pagina",
-                                "sugestoes",
-                            )
-                        },
-                        "comparacoes": [
-                            {
-                                "esperado": comparacao.esperado,
-                                "nos_links": comparacao.nos_links,
-                                "no_html": comparacao.no_html,
-                                "veredito": comparacao.veredito,
-                            }
-                            for comparacao in diagnostico.comparacoes
-                        ],
-                    }
-                    for diagnostico in diagnosticos
-                ],
+                [serializar(diagnostico) for diagnostico in diagnosticos],
                 indent=2,
                 ensure_ascii=False,
             )
@@ -289,7 +459,10 @@ def main() -> int:
                 f"{len(repetidos)} em comum"
             )
             if primeira.links and set(primeira.links) == set(segunda.links):
-                print("  ! as duas páginas listam exatamente os mesmos itens: a paginação não está sendo aplicada")
+                print(
+                    "  ! as duas páginas listam exatamente os mesmos itens: a "
+                    "paginação não está sendo aplicada"
+                )
 
     return 0
 
