@@ -11,7 +11,7 @@ generated_by: betor-provider-scan
 | `torrent-dos-filmes` | ok | 2026-12-26 | 0 |
 | `starck-filmes` | ok | 2026-12-26 | 0 |
 | `rede-torrent` | ok | 2026-12-26 | 0 |
-| `sem-torrent` | atenção | 2026-12-26 | 2 |
+| `sem-torrent` | ok | 2026-12-26 | 0 |
 | `hdrtorrents` | ok | 2026-12-26 | 0 |
 
 ## comando-torrents
@@ -121,7 +121,7 @@ generated_by: betor-provider-scan
 
 ## sem-torrent
 
-- **Estado**: atenção
+- **Estado**: ok
 - **base_url**: `https://semtorrent.com`
 - **Atualizado em**: 2026-12-26
 - **URL final**: `https://semtorrent.com/`
@@ -129,18 +129,15 @@ generated_by: betor-provider-scan
 - **Título**: Sem Torrent – Download de Filmes e Séries via Torrent em HD 2026
 - **cf_clearance**: não usa (cookie: -; provider: `-`)
 - **Listagem (home)**: 20 links, 0 itens
-- **Paginação**: `https://semtorrent.com/2/` — 0 links, 0 itens
-- **Busca**: `https://semtorrent.com/index.php?s=matrix` — 20 links, 0 itens
-- **Busca (página 2)**: `https://semtorrent.com/matrix/2/` — 0 links, 0 itens
+- **Paginação**: `https://semtorrent.com/pagina/2/` — 20 links, 0 itens
+- **Busca**: `https://semtorrent.com/index.php?busca=matrix` — 20 links, 0 itens
+- **Busca (página 2)**: `https://semtorrent.com/pesquisa/matrix/pagina/2/` — 20 links, 0 itens
 - **Item de amostra**: `https://semtorrent.com/desenho/garfield-1a-temporada/`
 - **Campos do item**: `imdb_id`, `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `translated_title`, `year`
 
 **Pendências**
 
-- a página 2 (https://semtorrent.com/2/) não gerou links nem item
-    - correção sugerida: conferir o formato real da paginação no HTML e ajustar `page_url`
-- a `search_page_url` (https://semtorrent.com/matrix/2/) respondeu HTTP 404: a busca do site não tem essa página (o template monta um caminho inexistente)
-    - correção sugerida: corrigir o template de busca para o formato real da paginação de resultados do site
+- nenhuma
 
 ## hdrtorrents
 
@@ -396,8 +393,8 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "cf_situacao": "não usa",
         "home_links": 20,
         "home_itens": 0,
-        "pagina2_url": "https://semtorrent.com/2/",
-        "pagina2_links": 0,
+        "pagina2_url": "https://semtorrent.com/pagina/2/",
+        "pagina2_links": 20,
         "pagina2_itens": 0,
         "amostra_url": "https://semtorrent.com/desenho/garfield-1a-temporada/",
         "amostra_origem": "home",
@@ -415,26 +412,13 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "amostra_faltando": [],
         "home_html_candidatos": null,
         "busca_qs": "matrix",
-        "busca_url": "https://semtorrent.com/index.php?s=matrix",
+        "busca_url": "https://semtorrent.com/index.php?busca=matrix",
         "busca_links": 20,
         "busca_itens": 0,
-        "busca2_url": "https://semtorrent.com/matrix/2/",
-        "busca2_links": 0,
+        "busca2_url": "https://semtorrent.com/pesquisa/matrix/pagina/2/",
+        "busca2_links": 20,
         "busca2_itens": 0,
-        "pendencias": [
-            {
-                "descricao": "a página 2 (https://semtorrent.com/2/) não gerou links nem item",
-                "correcao": "conferir o formato real da paginação no HTML e ajustar `page_url`",
-                "chave": "",
-                "observacao": ""
-            },
-            {
-                "descricao": "a `search_page_url` (https://semtorrent.com/matrix/2/) respondeu HTTP 404: a busca do site não tem essa página (o template monta um caminho inexistente)",
-                "correcao": "corrigir o template de busca para o formato real da paginação de resultados do site",
-                "chave": "",
-                "observacao": ""
-            }
-        ]
+        "pendencias": []
     },
     {
         "provider": "hdrtorrents",
