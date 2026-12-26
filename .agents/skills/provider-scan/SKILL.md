@@ -169,7 +169,8 @@ autossuficiente.
 ## Regras
 
 - Não editar código, não corrigir provider, não abrir PR de correção: o produto
-    desta skill é o diagnóstico e o `PROVIDERS.md`.
+    desta skill é o diagnóstico e o `PROVIDERS.md`. Para corrigir as pendências de
+    um provider, a skill é **`provider-fix`**.
 - Não inventar dado: o que a instância não devolveu entra como "não observado
     nesta execução".
 - Não concluir sem comando que sustente: cada pendência precisa de evidência
