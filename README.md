@@ -95,8 +95,8 @@ código: quando ele é `None`, a variável aparece vazia.
 
 O dump é escrito pelo `fsspec`: apontando `DOWNLOAD_ITEMS_STORE_SAVE_URL` para um bucket, cada
 chamada de `GET /v1/admin/download-items/` grava um `items_<timestamp>_<uuid>.json` no prefixo
-configurado. As credenciais não ficam nas settings do BeTor - o `s3fs` as lê do ambiente padrão da
-AWS:
+configurado. As credenciais não ficam nas settings do BeTor - o `s3fs` monta o cliente pela cadeia
+padrão do botocore, e o `fsspec` não recebe `storage_options`:
 
 ```dotenv
 DOWNLOAD_ITEMS_STORE_SAVE_URL=s3://betor-items/dumps
@@ -104,12 +104,43 @@ DOWNLOAD_ITEMS_STORE_PUBLIC_DOWNLOAD_BASE_URL=https://betor-items.s3.amazonaws.c
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS_DEFAULT_REGION=sa-east-1
+AWS_ENDPOINT_URL=https://garage.exemplo.com:3900
 ```
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `AWS_ACCESS_KEY_ID` | sim | access key da credencial que escreve no bucket |
+| `AWS_SECRET_ACCESS_KEY` | sim | secret da mesma credencial |
+| `AWS_DEFAULT_REGION` | sim | região usada na assinatura SigV4 (ex.: `sa-east-1`); sem ela a assinatura usa `us-east-1` |
+| `AWS_SESSION_TOKEN` | não | só para credenciais temporárias (STS); entra na assinatura como `X-Amz-Security-Token` |
+| `AWS_ENDPOINT_URL` | não | endpoint do servidor S3; ausente usa `https://s3.<region>.amazonaws.com` |
+| `AWS_ENDPOINT_URL_S3` | não | endpoint específico do serviço `s3`; tem precedência sobre `AWS_ENDPOINT_URL` |
 
 A resposta da rota traz `download_url` como `DOWNLOAD_ITEMS_STORE_PUBLIC_DOWNLOAD_BASE_URL` mais o
 nome do arquivo gravado, então a base precisa apontar para o mesmo bucket/prefixo do `save_url`.
 O objeto só é reescrito quando o cache expira: a resposta fica em `DOWNLOAD_ITEMS_CACHE_TTL_SECONDS`
 (3600 s por default) no Redis.
+
+#### Servidor S3 compatível (Garage)
+
+Qualquer servidor S3-compatível serve: basta `AWS_ENDPOINT_URL` apontando para ele e um valor fixo em
+`AWS_DEFAULT_REGION`, que só entra na assinatura. No [Garage](https://garagehq.deuxfleurs.fr/) a API
+S3 escuta em `http://<host>:3900`, então o bloco fica:
+
+```dotenv
+DOWNLOAD_ITEMS_STORE_SAVE_URL=s3://betor-items/dumps
+DOWNLOAD_ITEMS_STORE_PUBLIC_DOWNLOAD_BASE_URL=https://garage.exemplo.com:3900/betor-items/dumps
+AWS_ACCESS_KEY_ID=GK...
+AWS_SECRET_ACCESS_KEY=...
+AWS_DEFAULT_REGION=garage
+AWS_ENDPOINT_URL=http://garage.exemplo.com:3900
+```
+
+Com endpoint customizado as requisições saem em path-style -
+`http://garage.exemplo.com:3900/betor-items/items_<timestamp>_<uuid>.json` - então não é preciso DNS
+wildcard por bucket, e a `PUBLIC_DOWNLOAD_BASE_URL` replica esse mesmo caminho
+(`<endpoint>/<bucket>/<prefixo>`), já que é ela mais o nome do arquivo que vira o `download_url` da
+resposta.
 
 ## Integração com o torrent-stats
 
