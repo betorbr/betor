@@ -46,6 +46,10 @@ Só domínio e `cf_clearance`, sem rodar spider (rápido):
 poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --sem-parse
 ```
 
+A busca de cada provider é montada com um termo fixo (`--qs`, default
+`matrix`): a URL de busca tem que devolver a mesma lista de links da listagem, e
+é isso que o relatório confere.
+
 O script escreve `PROVIDERS.md` (frontmatter com `updated_at`), imprime um resumo
 por provider e sai com código 1 quando há pendência. Para revisar antes de
 commitar: `--stdout`. Para uso programático: `--json`.
@@ -85,6 +89,11 @@ Nada de texto introdutório antes da tabela.
 - **Listagem (home)**: quantos links o próprio spider extraiu; quando ele não
     extrai nenhum, o número de links de item que o HTML da home tem (se houver).
 - **Paginação**: `get_page_url(2)` e quantos links/itens ela gerou.
+- **Busca**: `get_search_url(<qs>)` e quantos links/itens ela gerou — a busca
+    precisa devolver a mesma lista de links da home.
+- **Busca (página 2)**: `get_search_url(<qs>, 2)` quando o provider declara
+    `search_page_url`. Página além da última ficar vazia é normal e não vira
+    pendência; o que vira é erro/soft 404 ou busca quebrada desde a página 1.
 - **Item de amostra**: primeiro link da home, com os campos extraídos. Se a home
     não devolveu links, a amostra é tirada do HTML da home (link mais repetido,
     fora de taxonomia/paginação) e a linha diz isso — é o que expõe o item
@@ -171,6 +180,9 @@ poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py --pr
 | home sem links | `parse_page` não casou | XPath da listagem (tema novo) |
 | home sem links, mas o HTML tem links de item | o dado está na página; o XPath é que não casa | XPath de `parse_page`; se a home virou um item, a condição de `parse` também |
 | `base_url` com query string, ou home parseada como item | spider começa numa página de busca e/ou o `parse` não reconhece listagem | `base_url` = home (sem query) e corrigir a condição de `parse` |
+| `search_url` sem links | template de busca errado, ou `parse_page` não casa a página de resultados | corrigir `search_url`/`search_page_url` e o XPath de listagem |
+| `search_url`/`search_page_url` com erro (404, soft 404, 500) | caminho da busca inexistente, ou site/FlareSolverr recusando | corrigir o template (404) ou repetir a análise (5xx) |
+| template cravando o host (`https://provider.tld/...`) | a URL mente sobre o domínio vigente | trocar por `{base_url}` |
 | página 2 sem links, ou parseada como item | template de paginação errado, ou página de erro com status 200 | corrigir `page_url` para o formato real |
 | item de amostra parcial | XPath de `parse_item` | revisar os seletores dos campos faltando |
 | campo esperado não extraído, mas o valor está no HTML | seletor do campo | apontar arquivo:linha do `add_xpath` ou o bloco `extract_fields` |

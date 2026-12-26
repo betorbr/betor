@@ -71,6 +71,27 @@ produz. Interpretação:
 Para conferir o formato real da paginação no HTML, procure no fim da listagem
 os links de "próxima página" e compare com o template do provider.
 
+## Busca: `search_url` devolve a lista?
+
+A busca é a mesma listagem, com outro template: `provider.get_search_url(qs)`
+(e `get_search_url(qs, page)` para a página 2, quando existe `search_page_url`).
+O relatório do `scan.py` monta as duas com um termo fixo (`--qs`, default
+`matrix`) e roda `scrapy parse`:
+
+- com links → a busca funciona;
+- **zero links, mas a página foi parseada como item** → o `parse` não reconhece
+    a página de resultados como listagem;
+- **zero links e o HTML tem links que parecem item** → o XPath de listagem não
+    casa com o markup dos resultados;
+- **erro HTTP ou título de 404** → o caminho montado não é a página de resultados
+    do site (soft 404 devolve 200 e engana o spider);
+- **página 2 vazia com a página 1 funcionando** → normal: a busca acabou ali,
+    não é pendência.
+
+Template que crava o host (`https://provider.tld/?s=`) continua funcionando até
+o próximo redirect, quando passa a apontar para o domínio morto: `scan.py`
+acusa isso separadamente de uma busca quebrada.
+
 ## Flags úteis
 
 | Flag | Uso |

@@ -92,8 +92,24 @@ def flaresolverr_base_url() -> str:
     return base_url.rstrip("/")
 
 
+class FlareSolverrError(RuntimeError):
+    """A instância respondeu, mas não entregou a página pedida."""
+
+    def __init__(self, url: str, status: int, mensagem: str = "") -> None:
+        self.url = url
+        self.status = status
+        self.mensagem = mensagem
+        detalhe = f"HTTP {status}" + (f": {mensagem}" if mensagem else "")
+        super().__init__(f"{detalhe} ao pedir {url}")
+
+
 def flaresolverr_get(url: str, timeout: float = 180, max_timeout: int = 60000) -> dict:
-    """Pede `request.get` ao FlareSolverr e devolve o JSON completo."""
+    """Pede `request.get` ao FlareSolverr e devolve o JSON completo.
+
+    Levanta `FlareSolverrError` quando a instância responde com erro (o caso
+    típico é `Error solving the challenge. Timeout`, um 500): quem chama decide
+    se aquilo é pendência do provider ou só um dado que não deu para observar.
+    """
     try:
         resposta = httpx.post(
             f"{flaresolverr_base_url()}/v1",
@@ -104,7 +120,12 @@ def flaresolverr_get(url: str, timeout: float = 180, max_timeout: int = 60000) -
         raise SystemExit(
             f"Falha ao falar com o FlareSolverr ({flaresolverr_base_url()}): {erro}"
         ) from erro
-    resposta.raise_for_status()
+    if resposta.is_error:
+        try:
+            mensagem = str(resposta.json().get("message", ""))
+        except ValueError:
+            mensagem = resposta.text[:200]
+        raise FlareSolverrError(url, resposta.status_code, mensagem)
     return resposta.json()
 
 

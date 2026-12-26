@@ -14,6 +14,7 @@ Uso:
     poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --provider bludv
     poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --stdout
     poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --sem-parse --json
+    poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --qs <termo>
 
 Código de saída: 0 tudo certo, 1 algum provider analisado com pendência.
 """
@@ -33,6 +34,7 @@ from urllib.parse import urljoin, urlsplit
 from common import (
     CAMINHO_RELATORIO,
     dominios_cf_clearance,
+    FlareSolverrError,
     flaresolverr_get,
     hoje,
     host,
@@ -62,6 +64,16 @@ class Pendencia:
 
 
 @dataclass
+class AvaliacaoBusca:
+    url: str
+    links: int = 0
+    itens: int = 0
+    erro: str = ""
+    bloqueio: bool = False
+    problema: str = ""
+
+
+@dataclass
 class Achado:
     provider: str
     base_url: str
@@ -84,6 +96,13 @@ class Achado:
     amostra_campos: List[str] = field(default_factory=list)
     amostra_faltando: List[str] = field(default_factory=list)
     home_html_candidatos: Optional[int] = None
+    busca_qs: str = ""
+    busca_url: str = ""
+    busca_links: Optional[int] = None
+    busca_itens: Optional[int] = None
+    busca2_url: str = ""
+    busca2_links: Optional[int] = None
+    busca2_itens: Optional[int] = None
     pendencias: List[Pendencia] = field(default_factory=list)
 
     @property
@@ -126,7 +145,21 @@ def candidatos_de_item(html: str, base_url: str) -> List[str]:
     return [url for url, _ in contagem.most_common()]
 
 
-def analisar(provider, com_parse: bool, timeout: float) -> Achado:
+def host_cravado(template: Optional[str], base_url: str) -> Optional[str]:
+    """Host que o template cravou no lugar de usar `{base_url}`."""
+    if not template or "http" not in template:
+        return None
+    cravado = urlsplit(template).netloc
+    if cravado and cravado != urlsplit(base_url).netloc:
+        return cravado
+    return None
+
+
+def barra_duplicada(url: str) -> bool:
+    return "//" in url.split("://", 1)[-1]
+
+
+def analisar(provider, com_parse: bool, timeout: float, qs: str) -> Achado:
     achado = Achado(
         provider=provider.slug,
         base_url=provider.base_url,
@@ -134,7 +167,20 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
     )
     achado.cf_configurado = provider.cf_clearance_domain
 
-    payload = flaresolverr_get(provider.base_url, timeout=timeout)
+    try:
+        payload = flaresolverr_get(provider.base_url, timeout=timeout)
+    except FlareSolverrError as erro:
+        achado.mensagem = str(erro)
+        achado.pendencias.append(
+            Pendencia(
+                f"o FlareSolverr não conseguiu abrir `{provider.base_url}` "
+                f"({erro.status}, {erro.mensagem or 'sem mensagem'})",
+                "repetir a análise; se persistir, é o site que não entrega essa URL "
+                "(desafio Cloudflare) e o spider não vai coletar nada",
+            )
+        )
+        return achado
+
     solucao = solution(payload)
     achado.url_final = solucao.get("url", "")
     achado.status_http = solucao.get("status")
@@ -175,9 +221,12 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
                 f"; a home de verdade ({raiz}) gera {len(home_raiz.links)} link(s) "
                 f"e {home_raiz.itens} item(ns) com o spider atual"
             )
-            html_raiz = solution(flaresolverr_get(raiz, timeout=timeout)).get(
-                "response", ""
-            )
+            try:
+                html_raiz = solution(flaresolverr_get(raiz, timeout=timeout)).get(
+                    "response", ""
+                )
+            except FlareSolverrError:
+                html_raiz = ""
             candidatos_raiz = candidatos_de_item(html_raiz, raiz)
             if candidatos_raiz:
                 descricao += (
@@ -244,8 +293,8 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
         descricao = "a home não gerou links de item (seletor de listagem não casou)"
         if candidatos:
             descricao += (
-                f"; o HTML da home tem {len(candidatos)} link(s) de item, então o "
-                "dado está lá e o XPath é que não casa"
+                f"; o HTML da home tem {len(candidatos)} link(s) que parecem item, "
+                "então o dado está lá e o XPath é que não casa"
             )
         if home.itens:
             descricao += (
@@ -262,13 +311,45 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
         )
 
     achado.pagina2_url = url_pagina(provider, 2)
-    if "//" in achado.pagina2_url.split("://", 1)[-1]:
+    achado.busca_qs = qs
+    achado.busca_url = provider.get_search_url(qs)
+    if provider.search_page_url:
+        achado.busca2_url = provider.get_search_url(qs, 2)
+
+    templates = {
+        "`page_url`": (provider.page_url, achado.pagina2_url),
+        "`search_url`": (provider.search_url, achado.busca_url),
+        "`search_page_url`": (provider.search_page_url, achado.busca2_url),
+    }
+    cravados = [
+        f"{nome} (`{template}`)"
+        for nome, (template, _) in templates.items()
+        if host_cravado(template, provider.base_url)
+    ]
+    if cravados:
         achado.pendencias.append(
             Pendencia(
-                f"o `page_url` gera barra duplicada ({achado.pagina2_url})",
-                "remover a barra final de `base_url` (o template já tem `/`)",
+                ", ".join(cravados)
+                + " cravam o host em vez de usar `{base_url}`, então mentem sobre "
+                "o domínio vigente depois de uma troca de domínio",
+                "trocar o host cravado por `{base_url}` no template (o host antigo "
+                "continua seguível via `append_domains`)",
             )
         )
+
+    duplas = [
+        f"{nome} ({url})"
+        for nome, (_, url) in templates.items()
+        if url and barra_duplicada(url)
+    ]
+    if duplas:
+        achado.pendencias.append(
+            Pendencia(
+                "o template gera barra duplicada em " + ", ".join(duplas),
+                "remover a barra final de `base_url` (os templates já têm `/`)",
+            )
+        )
+
     pagina2 = rodar_scrapy_parse(achado.pagina2_url, timeout=timeout)
     achado.pagina2_links = len(pagina2.links)
     achado.pagina2_itens = pagina2.itens
@@ -290,14 +371,118 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
                 "`parse_page`); o problema não está no template de `page_url`"
             )
         else:
-            descricao = (
-                f"a página 2 ({achado.pagina2_url}) foi parseada como item"
-            )
+            descricao = f"a página 2 ({achado.pagina2_url}) foi parseada como item"
             correcao = (
                 "`page_url` provavelmente aponta para página de erro (status 200) "
                 "ou para uma URL de item; ajustar para o formato real do site"
             )
         achado.pendencias.append(Pendencia(descricao, correcao))
+
+    def avaliar_busca(url: str, campo_links, campo_itens) -> AvaliacaoBusca:
+        resultado = rodar_scrapy_parse(url, timeout=timeout)
+        setattr(achado, campo_links, len(resultado.links))
+        setattr(achado, campo_itens, resultado.itens)
+        avaliacao = AvaliacaoBusca(
+            url=url, links=len(resultado.links), itens=resultado.itens
+        )
+        erros = sorted(codigo for codigo in resultado.status if codigo >= 400)
+        if erros:
+            avaliacao.erro = (
+                f"({url}) respondeu HTTP " + "/".join(str(c) for c in erros)
+            )
+            # 5xx é o site (ou o FlareSolverr) recusando; não diz que a URL é errada.
+            avaliacao.bloqueio = any(codigo >= 500 for codigo in erros)
+            return avaliacao
+        if avaliacao.links:
+            return avaliacao
+
+        try:
+            payload_busca = flaresolverr_get(url, timeout=timeout)
+        except FlareSolverrError:
+            # Instância fora: sem o HTML não dá para separar template de bloqueio.
+            return avaliacao
+        solucao_busca = solution(payload_busca)
+        status_busca = solucao_busca.get("status") or 0
+        titulo_busca = titulo_da_pagina(solucao_busca.get("response", ""))
+        if status_busca >= 400 or parece_404(titulo_busca):
+            avaliacao.erro = (
+                f"({url}) devolve página de erro ({titulo_busca!r}, "
+                f"status {status_busca})"
+            )
+            avaliacao.bloqueio = status_busca >= 500
+            return avaliacao
+
+        if avaliacao.itens:
+            avaliacao.problema = (
+                f"({url}) foi parseada como item: o `parse` não reconheceu a listagem"
+            )
+        elif candidatos_de_item(solucao_busca.get("response", ""), url):
+            avaliacao.problema = (
+                f"({url}) não devolveu links de item, mas o HTML tem links que "
+                "parecem item — o XPath de listagem é que não casa"
+            )
+        return avaliacao
+
+    busca = avaliar_busca(achado.busca_url, "busca_links", "busca_itens")
+    if busca.erro:
+        if busca.bloqueio:
+            achado.pendencias.append(
+                Pendencia(
+                    f"a `search_url` {busca.erro}: a página de resultados não chega "
+                    "a ser obtida (bloqueio do site ou falha do FlareSolverr), então "
+                    "a busca não é parseada",
+                    "repetir a análise (e conferir a instância do FlareSolverr); se o "
+                    "bloqueio persistir, nenhum ajuste de template resolve",
+                )
+            )
+        else:
+            achado.pendencias.append(
+                Pendencia(
+                    f"a `search_url` {busca.erro}: esse caminho não é a página de "
+                    "resultados do site",
+                    "corrigir o template de busca; soft 404 devolve 200 e o spider "
+                    "parseia a página de erro como listagem",
+                )
+            )
+    elif busca.problema:
+        achado.pendencias.append(
+            Pendencia(
+                f"a `search_url` {busca.problema}",
+                "revisar o template de busca do provider e o XPath de listagem do "
+                "spider; a busca precisa devolver a mesma lista de links da home",
+            )
+        )
+
+    if achado.busca2_url and not busca.erro:
+        busca2 = avaliar_busca(achado.busca2_url, "busca2_links", "busca2_itens")
+        if busca2.erro:
+            if busca2.bloqueio:
+                achado.pendencias.append(
+                    Pendencia(
+                        f"a `search_page_url` {busca2.erro}: a página 2 da busca não "
+                        "chega a ser obtida",
+                        "repetir a análise; se o bloqueio persistir, nenhum ajuste de "
+                        "template resolve",
+                    )
+                )
+            else:
+                achado.pendencias.append(
+                    Pendencia(
+                        f"a `search_page_url` {busca2.erro}: a busca do site não tem "
+                        "essa página (o template monta um caminho inexistente)",
+                        "corrigir o template de busca para o formato real da paginação "
+                        "de resultados do site",
+                    )
+                )
+        elif busca2.problema and not busca.links:
+            # A busca já está quebrada na página 1: a página 2 tem a mesma causa.
+            achado.pendencias.append(
+                Pendencia(
+                    f"a `search_page_url` {busca2.problema}",
+                    "revisar o template de busca do provider e o XPath de listagem "
+                    "do spider; a busca precisa devolver a mesma lista de links da home",
+                )
+            )
 
     if home.links:
         achado.amostra_url = home.links[0]
@@ -404,7 +589,7 @@ def linhas_provider(achado: Achado) -> List[str]:
     )
     if achado.home_links is not None:
         extra = (
-            f" (o HTML tem {achado.home_html_candidatos} link(s) de item)"
+            f" (o HTML tem {achado.home_html_candidatos} link(s) que parecem item)"
             if achado.home_html_candidatos
             else ""
         )
@@ -416,6 +601,16 @@ def linhas_provider(achado: Achado) -> List[str]:
         linhas.append(
             f"- **Paginação**: `{achado.pagina2_url}` — "
             f"{achado.pagina2_links} links, {achado.pagina2_itens} itens"
+        )
+    if achado.busca_links is not None:
+        linhas.append(
+            f"- **Busca**: `{achado.busca_url}` — "
+            f"{achado.busca_links} links, {achado.busca_itens} itens"
+        )
+    if achado.busca2_links is not None:
+        linhas.append(
+            f"- **Busca (página 2)**: `{achado.busca2_url}` — "
+            f"{achado.busca2_links} links, {achado.busca2_itens} itens"
         )
     if achado.amostra_url:
         campos = ", ".join(f"`{campo}`" for campo in achado.amostra_campos) or "-"
@@ -507,6 +702,12 @@ def main() -> int:
     )
     parser.add_argument("--json", action="store_true", help="saída em JSON.")
     parser.add_argument(
+        "--qs",
+        default="matrix",
+        help="termo usado para montar e testar a busca dos providers "
+        "(default: matrix).",
+    )
+    parser.add_argument(
         "--timeout",
         type=float,
         default=900,
@@ -520,7 +721,10 @@ def main() -> int:
     selecionados = selecionar_providers(argumentos.provider)
     novos = {
         provider.slug: analisar(
-            provider, com_parse=not argumentos.sem_parse, timeout=argumentos.timeout
+            provider,
+            com_parse=not argumentos.sem_parse,
+            timeout=argumentos.timeout,
+            qs=argumentos.qs,
         )
         for provider in selecionados
     }
