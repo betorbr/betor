@@ -81,7 +81,7 @@ código: quando ele é `None`, a variável aparece vazia.
 | `TORRENT_STATS_MAX_TRACKERS` | vazio | limita quantos trackers do magnet são enviados (vazio = sem limite) |
 | `TORRENT_STATS_SYNC_MAX_ATTEMPTS` | `10` | execuções da task de sync antes de desistir |
 | `TORRENT_STATS_SYNC_RETRY_DELAY_SECONDS` | `30` | espera entre as execuções do sync |
-| `DOWNLOAD_ITEMS_STORE_SAVE_URL` | vazio | destino do dump de itens: `local://<dir>` ou `s3://<bucket>/<prefixo>`; vazio desabilita a rota |
+| `DOWNLOAD_ITEMS_STORE_SAVE_URL` | vazio | destino do dump de itens: `local://<dir>` ou `s3://<bucket>/<prefixo>`; sem valor (variável ausente) a rota responde 400 |
 | `DOWNLOAD_ITEMS_STORE_PUBLIC_DOWNLOAD_BASE_URL` | vazio | base pública que monta o `download_url` devolvido no dump |
 | `DOWNLOAD_ITEMS_CACHE_CACHE_KEY` | `admin:download_items:cache` | chave do Redis onde o dump é cacheado |
 | `DOWNLOAD_ITEMS_CACHE_TTL_SECONDS` | `3600` | validade em segundos do cache do dump |
