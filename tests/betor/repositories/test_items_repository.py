@@ -6,7 +6,7 @@ from unittest import mock
 import motor.motor_asyncio
 import pytest
 
-from betor.entities import RawItem, TorrentFailure
+from betor.entities import Item, RawItem, TorrentFailure
 from betor.repositories import ItemsRepository
 
 
@@ -34,6 +34,53 @@ def items_repository(
 
 
 class TestCalculateHash:
+    def test_hash_ignores_derived_torrent_fields(self):
+        base = {
+            "provider_slug": "slug",
+            "provider_url": "http://example.com",
+            "imdb_id": None,
+            "imdb_score_value": None,
+            "tmdb_id": None,
+            "tmdb_score_value": None,
+            "item_type": None,
+            "magnet_uri": "magnet:?xt=urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c",
+            "magnet_xt": "urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c",
+            "magnet_dn": "Big Buck Bunny",
+            "torrent_name": "Big Buck Bunny",
+            "torrent_files": ["bunny.mp4"],
+            "torrent_size": 1000,
+            "torrent_num_peers": 1,
+            "torrent_num_seeds": 2,
+            "download_path": "legacy.torrent",
+            "languages": [],
+            "torrent_failure_history": [],
+            "torrent_failure_days": 0,
+            "torrent_is_dying": False,
+            "torrent_is_dead": False,
+        }
+        first = ItemsRepository.calculate_hash(
+            cast(
+                Item,
+                {
+                    **base,
+                    "torrent_stats_download_url": "https://torrent-stats-s3.dgls.me/torrents/a.torrent",
+                    "torrent_stats_synced_at": datetime(2026, 12, 25, 10, 0, 0),
+                },
+            )
+        )
+        second = ItemsRepository.calculate_hash(
+            cast(
+                Item,
+                {
+                    **base,
+                    "torrent_stats_download_url": "https://torrent-stats-s3.dgls.me/torrents/b.torrent",
+                    "torrent_stats_synced_at": datetime(2026, 12, 26, 10, 0, 0),
+                },
+            )
+        )
+
+        assert first == second
+
     def test_ok(self):
         with mock.patch.object(ItemsRepository, "build_data", return_value={}):
             assert (
@@ -285,13 +332,77 @@ class TestRecordTorrentFailure:
         collection_mock.update_many.assert_awaited_once()
         query, pipeline = collection_mock.update_many.call_args.args
         assert query == {"magnet_uri": "magnet-uri"}
-        assert pipeline[0]["$set"]["torrent_failure_history"]["$filter"]["input"][
-            "$concatArrays"
+        history_input = pipeline[0]["$set"]["torrent_failure_history"]["$filter"][
+            "input"
         ]
+        assert history_input["$cond"][2]["$concatArrays"]
         assert pipeline[1]["$set"]["torrent_failure_days"]["$size"]
         assert pipeline[2]["$set"]["torrent_is_dying"] == {
             "$gte": ["$torrent_failure_days", 1]
         }
+
+    @pytest.mark.asyncio
+    async def test_failure_is_recorded_once_per_utc_day(
+        self, items_repository: ItemsRepository, collection_mock
+    ):
+        collection_mock.update_many = mock.AsyncMock()
+        failure: TorrentFailure = {
+            "occurred_at": datetime(2026, 12, 25, 23, 59, 0),
+            "failure_point": "sync_item_torrent_info",
+        }
+
+        with mock.patch.object(
+            ItemsRepository, "_utc_now", return_value=datetime(2026, 12, 26, 0, 30, 0)
+        ):
+            await items_repository.record_torrent_failure("magnet-uri", failure)
+
+        _, pipeline = collection_mock.update_many.call_args.args
+        history_input = pipeline[0]["$set"]["torrent_failure_history"]["$filter"][
+            "input"
+        ]
+        already_recorded_today, keep_history, append_failure = history_input["$cond"]
+        assert keep_history == {"$ifNull": ["$torrent_failure_history", []]}
+        assert append_failure == {
+            "$concatArrays": [
+                {"$ifNull": ["$torrent_failure_history", []]},
+                [failure],
+            ]
+        }
+        day_comparison = already_recorded_today["$anyElementTrue"][0]["$map"]["in"][
+            "$cond"
+        ][1]["$eq"]
+        assert day_comparison[1] == "2026-12-25"
+        assert day_comparison[0]["$dateToString"]["timezone"] == "UTC"
+        assert pipeline[2]["$set"] == {
+            "torrent_is_dying": {"$gte": ["$torrent_failure_days", 1]},
+            "torrent_is_dead": {"$gte": ["$torrent_failure_days", 5]},
+        }
+
+    @pytest.mark.asyncio
+    async def test_clear_failures_resets_history_and_flags(
+        self, items_repository: ItemsRepository, collection_mock
+    ):
+        collection_mock.update_many = mock.AsyncMock()
+        fixed_now = datetime(2026, 12, 25, 12, 0, 0)
+
+        with mock.patch.object(ItemsRepository, "_utc_now", return_value=fixed_now):
+            await items_repository.maintain_torrent_health(
+                "magnet-uri", clear_failures=True
+            )
+
+        query, pipeline = collection_mock.update_many.call_args.args
+        assert query == {"magnet_uri": "magnet-uri"}
+        assert pipeline == [
+            {
+                "$set": {
+                    "torrent_failure_history": [],
+                    "torrent_failure_days": 0,
+                    "torrent_is_dying": False,
+                    "torrent_is_dead": False,
+                    ItemsRepository.UPDATED_AT_FIELD: fixed_now,
+                }
+            }
+        ]
 
     @pytest.mark.asyncio
     async def test_invalid_timestamp_is_not_appended_and_logs_warning(

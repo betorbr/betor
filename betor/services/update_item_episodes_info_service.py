@@ -23,7 +23,11 @@ class UpdateItemEpisodesInfoService:
             torrent_name=item.get("torrent_name"),
             torrent_files=item.get("torrent_files"),
             torrent_size=item.get("torrent_size"),
+            torrent_num_peers=item.get("torrent_num_peers"),
+            torrent_num_seeds=item.get("torrent_num_seeds"),
+            torrent_stats_download_url=item.get("torrent_stats_download_url"),
             download_path=item.get("download_path"),
+            torrent_stats_synced_at=item.get("torrent_stats_synced_at"),
         )
         episodes = self.determines_episodes(torrent_info)
         seasons = self.determines_seasons(

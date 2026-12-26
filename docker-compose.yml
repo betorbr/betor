@@ -73,43 +73,16 @@ services:
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:latest
 
-  celery-worker-items:
+  celery-worker:
     image: dougppaz/betor
     build:
       context: .
-    command: ["celery", "-A", "betor.celery.app", "worker", "-Q", "items"]
+    command: ["celery", "-A", "betor.celery.app", "worker"]
     depends_on:
       redis:
         condition: service_healthy
     env_file:
       - .docker.env
-
-
-  celery-worker-api-requests:
-    image: dougppaz/betor
-    build:
-      context: .
-    command: ["celery", "-A", "betor.celery.app", "worker", "-Q", "api-requests"]
-    depends_on:
-      redis:
-        condition: service_healthy
-    env_file:
-      - .docker.env
-
-  celery-worker-torrents:
-    image: dougppaz/betor
-    build:
-      context: .
-    command: ["celery", "-A", "betor.celery.app", "worker", "-Q", "torrents"]
-    depends_on:
-      redis:
-        condition: service_healthy
-    env_file:
-      - .docker.env
-    ports:
-      - 6881:6881
-    volumes:
-      - torrents:/torrents
 
   celery-flower:
     image: dougppaz/betor

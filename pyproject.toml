@@ -1,6 +1,6 @@
 [project]
 name = "betor"
-version = "1.62.0"
+version = "2.0.0-rc1"
 description = "BeTor é o buscador P2P de filmes e séries com o jeitinho mais brasileiro da internet."
 authors = [
     {name = "Douglas Paz",email = "eu@douglaspaz.com"}
@@ -18,14 +18,12 @@ dependencies = [
     "httpx (>=0.28.1,<0.29.0)",
     "celery (>=5.5.3,<6.0.0)",
     "torf (>=4.3.0,<5.0.0)",
-    "libtorrent (>=2.0.11,<3.0.0)",
     "fastapi-pagination (>=0.13.3,<0.14.0)",
     "pydantic (>=2.11.7,<3.0.0)",
     "scrapyd (>=1.6.0,<2.0.0)",
     "setuptools (>=80.9.0,<81.0.0)",
     "uuid (>=1.30,<2.0)",
     "language-data (>=1.4.0,<2.0.0)",
-    "scrapeer (>=1.0.3,<2.0.0)",
     "fsspec (>=2026.2.0,<2027.0.0)",
     "influxdb3-python (>=0.18.0,<0.19.0)",
     "prometheus-fastapi-instrumentator (>=7.1.0,<8.0.0)",
@@ -91,15 +89,7 @@ module = "celery.result"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = "libtorrent"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
 module = "kombu"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "scrapeer"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
