@@ -61,8 +61,19 @@ O `updated_at` do frontmatter sempre avança.
 - Provider que existe no código e ainda não está no relatório entra como
 `não analisado`, com o comando para analisá-lo.
 - O relatório guarda os dados de cada provider num bloco
-`<!-- provider-scan-data ... -->` no fim do arquivo: é o que permite a atualização
-parcial. **Não editar esse bloco à mão** — rode o script.
+`<!-- betor-provider-scan-data ... -->` no fim do arquivo: é o que permite a
+atualização parcial. **Não editar esse bloco à mão** — rode o script.
+
+### Formato do arquivo
+
+Frontmatter (`title`, `updated_at`, `generated_by`) e, logo abaixo, **só** a
+tabela de resumo:
+
+| Provider | Estado | Atualizado em | Pendências |
+|---|---|---|---|
+
+Depois dela vêm as seções, uma por provider, com as evidências e as pendências.
+Nada de texto introdutório antes da tabela.
 
 ### O que cada provider do relatório traz
 

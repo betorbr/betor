@@ -4,21 +4,15 @@ updated_at: 2026-12-26
 generated_by: betor-provider-scan
 ---
 
-# Status dos providers
-
-Relatório gerado pela skill `betor-provider-scan` a partir de: URL final via FlareSolverr, cookie `cf_clearance`, listagem da home, página 2 e um item de amostra, todos passando pelo próprio spider.
-
-Cada provider tem a data da sua última análise: uma execução com `--provider <slug>` atualiza só aquele provider e preserva os demais.
-
-| Provider | Estado | Atualizado em | Domínio | cf_clearance | Home | Página 2 |
-|---|---|---|---|---|---|---|
-| `comando-torrents` | atenção | 2026-12-26 | ok | não observado nesta execução | 28 links | 12 links |
-| `bludv` | quebrado | 2026-12-26 | ok | não observado nesta execução | 0 links | 0 links |
-| `torrent-dos-filmes` | atenção | 2026-12-26 | ok | site exige, provider não declara | 8 links | 8 links |
-| `starck-filmes` | ok | 2026-12-26 | ok | não usa | 32 links | 32 links |
-| `rede-torrent` | ok | 2026-12-26 | ok | não usa | 20 links | 20 links |
-| `sem-torrent` | atenção | 2026-12-26 | ok | não usa | 20 links | 0 links |
-| `hdrtorrents` | ok | 2026-12-26 | ok | não usa | 20 links | 20 links |
+| Provider | Estado | Atualizado em | Pendências |
+|---|---|---|---|
+| `comando-torrents` | atenção | 2026-12-26 | 1 |
+| `bludv` | quebrado | 2026-12-26 | 2 |
+| `torrent-dos-filmes` | atenção | 2026-12-26 | 1 |
+| `starck-filmes` | ok | 2026-12-26 | 0 |
+| `rede-torrent` | ok | 2026-12-26 | 0 |
+| `sem-torrent` | atenção | 2026-12-26 | 1 |
+| `hdrtorrents` | ok | 2026-12-26 | 0 |
 
 ## comando-torrents
 

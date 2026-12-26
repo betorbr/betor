@@ -333,32 +333,13 @@ def montar_relatorio(achados: List[Achado]) -> str:
         "generated_by: betor-provider-scan",
         "---",
         "",
-        "# Status dos providers",
-        "",
-        "Relatório gerado pela skill `betor-provider-scan` a partir de: URL final via"
-        " FlareSolverr, cookie `cf_clearance`, listagem da home, página 2 e um item"
-        " de amostra, todos passando pelo próprio spider.",
-        "",
-        "Cada provider tem a data da sua última análise: uma execução com"
-        " `--provider <slug>` atualiza só aquele provider e preserva os demais.",
-        "",
-        "| Provider | Estado | Atualizado em | Domínio | cf_clearance | Home | Página 2 |",
-        "|---|---|---|---|---|---|---|",
+        "| Provider | Estado | Atualizado em | Pendências |",
+        "|---|---|---|---|",
     ]
     for achado in achados:
-        dominio = "-" if not achado.analisado else ("redirect" if achado.redirect else "ok")
-        home = (
-            f"{achado.home_links} links" if achado.home_links is not None else "-"
-        )
-        pagina2 = (
-            f"{achado.pagina2_links} links"
-            if achado.pagina2_links is not None
-            else "-"
-        )
         linhas.append(
             f"| `{achado.provider}` | {achado.estado} | "
-            f"{achado.atualizado_em or '-'} | {dominio} | {achado.cf_situacao or '-'} | "
-            f"{home} | {pagina2} |"
+            f"{achado.atualizado_em or '-'} | {len(achado.pendencias)} |"
         )
 
     for achado in achados:
