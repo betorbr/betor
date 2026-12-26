@@ -4,6 +4,6 @@ sem_torrent = Provider(
     "sem-torrent",
     "https://semtorrent.com",
     "{base_url}/pagina/{page}/",
-    "{base_url}/index.php?s={qs}",
-    "{base_url}/{qs}/{page}/",
+    "{base_url}/index.php?busca={qs}",
+    "{base_url}/pesquisa/{qs}/pagina/{page}/",
 )
