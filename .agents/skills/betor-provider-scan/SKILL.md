@@ -1,6 +1,6 @@
 ---
-name: provider-scan
-description: Audita os providers de scraping do BeTor (todos, ou os slugs informados) e escreve o relatório PROVIDERS.md na raiz, com status, evidências e pendências de cada provider — sem alterar código. Também diagnostica um cenário específico (uma URL e o que ela deveria listar) explicando onde está a falha e como corrigir. Use quando um provider parar de coletar, quando houver suspeita de troca de domínio ou de tema, ou quando pedirem "scan/auditoria dos providers", "status dos providers", "provider-scan".
+name: betor-provider-scan
+description: Audita os providers de scraping do BeTor (todos, ou os slugs informados) e escreve o relatório PROVIDERS.md na raiz, com status, evidências e pendências de cada provider — sem alterar código. Também diagnostica um cenário específico (uma URL e o que ela deveria listar) explicando onde está a falha e como corrigir. Use quando um provider parar de coletar, quando houver suspeita de troca de domínio ou de tema, ou quando pedirem "scan/auditoria dos providers", "status dos providers", "betor-provider-scan".
 ---
 
 # provider-scan
@@ -31,19 +31,19 @@ Saídas possíveis:
 Sem provider informado, **todos** são analisados:
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/scan.py
+poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
 ```
 
 Só alguns (slug repetível):
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/scan.py --provider <slug>
+poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --provider <slug>
 ```
 
 Só domínio e `cf_clearance`, sem rodar spider (rápido):
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/scan.py --sem-parse
+poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --sem-parse
 ```
 
 O script escreve `PROVIDERS.md` (frontmatter com `updated_at`), imprime um resumo
@@ -89,7 +89,7 @@ parcial. **Não editar esse bloco à mão** — rode o script.
 Quando o pedido traz **uma URL e o que ela deveria produzir**:
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/diagnostico.py \
+poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py \
     --url https://provider.tld/ \
     --esperado https://provider.tld/item-a/ \
     --esperado https://provider.tld/item-b/
@@ -114,7 +114,7 @@ Quando o pedido diz **o que cada campo deveria ter**, passe um `--campo` por
 campo (`campo=valor`, repetível):
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/diagnostico.py \
+poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py \
     --url https://provider.tld/item-a/ \
     --campo 'title=Título Original' \
     --campo 'audio=portugues e ingles' \
@@ -137,13 +137,13 @@ deve ser corrigido — a skill só aponta.
 Para uma página de item, conferindo só a forma do item:
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --url <url-do-item>
+poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py --url <url-do-item>
 ```
 
 Para varrer o provider inteiro (home x página N, com a sobreposição de links):
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --provider <slug>
+poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py --provider <slug>
 ```
 
 ## Como transformar achado em pendência
@@ -170,7 +170,7 @@ autossuficiente.
 
 - Não editar código, não corrigir provider, não abrir PR de correção: o produto
     desta skill é o diagnóstico e o `PROVIDERS.md`. Para corrigir as pendências de
-    um provider, a skill é **`provider-fix`**.
+    um provider, a skill é **`betor-provider-fix`**.
 - Não inventar dado: o que a instância não devolveu entra como "não observado
     nesta execução".
 - Não concluir sem comando que sustente: cada pendência precisa de evidência

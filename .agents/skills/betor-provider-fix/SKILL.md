@@ -1,12 +1,12 @@
 ---
-name: provider-fix
-description: Corrige as pendências de um provider registradas no PROVIDERS.md, numa branch provider-fix/YYYY-MM-DD-<slug> criada a partir de uma branch de origem (padrão main), com commits, push e PR. Só mexe em betor/providers e betor_scrapy/spiders; mudança fora disso é parada obrigatória para perguntar ao usuário. Use quando pedirem para corrigir/consertar um provider ou resolver as pendências do relatório ("corrige o provider X", "resolver as pendências", "provider-fix").
+name: betor-provider-fix
+description: Corrige as pendências de um provider registradas no PROVIDERS.md, numa branch provider-fix/YYYY-MM-DD-<slug> criada a partir de uma branch de origem (padrão main), com commits, push e PR. Só mexe em betor/providers, betor_scrapy/spiders e nos testes unitários do projeto (tests/); mudança fora disso é parada obrigatória para perguntar ao usuário. Use quando pedirem para corrigir/consertar um provider ou resolver as pendências do relatório ("corrige o provider X", "resolver as pendências", "betor-provider-fix").
 ---
 
 # provider-fix
 
 Corrige pendências — mas só as de provider e spider. Fora desse escopo, para e
-pergunta. O insumo é o relatório `PROVIDERS.md` (skill `provider-scan`), não o
+pergunta. O insumo é o relatório `PROVIDERS.md` (skill `betor-provider-scan`), não o
 que o modelo acha que está errado.
 
 ## Entradas
@@ -20,7 +20,7 @@ que o modelo acha que está errado.
 Sem provider informado:
 
 ```bash
-poetry run python .agents/skills/provider-fix/scripts/pendencias.py
+poetry run python .agents/skills/betor-provider-fix/scripts/pendencias.py
 ```
 
 Isso mostra `provider | estado | pendências | atualizado em` de todos, e o total.
@@ -29,12 +29,12 @@ Pergunte qual corrigir — corrigir todos de uma vez é outro pedido.
 ## 1. Ler as pendências do provider
 
 ```bash
-poetry run python .agents/skills/provider-fix/scripts/pendencias.py --provider <slug>
+poetry run python .agents/skills/betor-provider-fix/scripts/pendencias.py --provider <slug>
 ```
 
 Se o provider estiver `ok`, diga isso e **não crie branch** (PR vazio não é
 entrega). Se estiver `não analisado`, rode antes
-`.agents/skills/provider-scan/scripts/scan.py --provider <slug>` para ter
+`.agents/skills/betor-provider-scan/scripts/scan.py --provider <slug>` para ter
 pendências reais em vez de suposição.
 
 Traduza cada pendência para arquivo e campo antes de editar:
@@ -70,8 +70,12 @@ direto na branch de origem.
     quebrado, `feat:` se a correção adiciona cobertura/campo novo.
 - Mensagem diz o que mudou no provider/spider, não "ajustes".
 - Não afrouxar a régua para "passar": não altere os scripts/assets do
-    `provider-scan`, nem o conjunto de campos obrigatórios, nem testes para
-    esconder falha.
+    `betor-provider-scan` nem o conjunto de campos obrigatórios.
+- **Testes unitários do projeto entram no escopo**: quando a correção muda o que
+    o spider deve produzir (seletor novo, campo novo, URL de página), ajustar os
+    testes de `tests/` faz parte do trabalho. O que não vale é apagar assertiva,
+    marcar `skip` ou inverter a expectativa para o teste passar: teste alterado
+    tem que continuar provando o comportamento correto.
 - Não editar arquivo gerado (`poetry.lock`, `coverage.xml`, caches).
 - Seletor novo precisa ser tão específico quanto o antigo era na intenção: não
     substitua por um XPath genérico que captura qualquer link/cabeçalho.
@@ -82,11 +86,11 @@ Cada pendência precisa de prova antes/depois — número, campo, URL:
 
 ```bash
 # o cenário que estava quebrado
-poetry run python .agents/skills/provider-scan/scripts/diagnostico.py \
+poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py \
     --url <url> [--esperado <url>] [--campo <campo>=<valor>]
 
 # o provider inteiro, sem escrever o relatório
-poetry run python .agents/skills/provider-scan/scripts/scan.py --provider <slug> --stdout
+poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --provider <slug> --stdout
 
 # o padrão do repositório
 poetry run pytest tests
@@ -96,7 +100,7 @@ poetry run black --check betor betor_scrapy tests acceptance_tests
 poetry run mypy .
 
 # o escopo das mudanças
-poetry run python .agents/skills/provider-fix/scripts/escopo.py --origem <origem>
+poetry run python .agents/skills/betor-provider-fix/scripts/escopo.py --origem <origem>
 ```
 
 O `escopo.py` é obrigatório antes do push: se ele apontar arquivo fora de
@@ -108,7 +112,7 @@ para a seção **Fora de escopo**.
 Só depois das pendências resolvidas e validadas:
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/scan.py --provider <slug>
+poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --provider <slug>
 git add PROVIDERS.md
 git commit -m "docs: update <slug> provider status"
 ```
@@ -134,8 +138,8 @@ por quê, e o que exigiu decisão de produto.
 
 ## Fora de escopo: parar e perguntar
 
-Permitido mexer: `betor/providers/`, `betor_scrapy/spiders/`, `tests/`,
-`PROVIDERS.md`.
+Permitido mexer: `betor/providers/`, `betor_scrapy/spiders/`, **`tests/`
+(testes unitários do projeto)** e `PROVIDERS.md`.
 
 Qualquer outro caminho é **desencorajado** e exige perguntar antes:
 
@@ -146,6 +150,8 @@ Qualquer outro caminho é **desencorajado** e exige perguntar antes:
     comportamento do scraping, não de provider;
 - `betor/services/`, `betor/repositories/`, `betor/entities/` — enriquecimento e
     modelo de dados: é outro problema, não é spider;
+- `acceptance_tests/` — exige stack no ar e é outro nível de teste; mudança ali
+    é conversa, não correção de provider;
 - dependências, Docker, CI, docs e as próprias skills.
 
 Formato da pergunta: **o que muda**, **por quê**, **arquivos**, **risco**, e a

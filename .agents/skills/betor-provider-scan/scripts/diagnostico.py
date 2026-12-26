@@ -10,13 +10,13 @@ Não altera código: só observa e relata.
 
 Uso:
     # o que esta página deveria listar?
-    poetry run python .agents/skills/provider-scan/scripts/diagnostico.py \\
+    poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py \\
         --url https://provider.tld/ \\
         --esperado https://provider.tld/item-a/ \\
         --esperado https://provider.tld/item-b/
 
     # o que esta página de item deveria capturar em cada campo?
-    poetry run python .agents/skills/provider-scan/scripts/diagnostico.py \\
+    poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py \\
         --url https://provider.tld/item-a/ \\
         --campo title="Título Original" \\
         --campo audio="portugues e ingles" \\
@@ -24,7 +24,7 @@ Uso:
         --campo imdb_id=tt00000000
 
     # um provider inteiro (home x página 2)
-    poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --provider bludv
+    poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py --provider bludv
 """
 
 from __future__ import annotations

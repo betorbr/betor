@@ -43,7 +43,7 @@ Leituras:
 ## Listagem: quais URLs a página gera
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --url <url-da-listagem>
+poetry run python .agents/skills/betor-provider-scan/scripts/diagnostico.py --url <url-da-listagem>
 # ou, para ver só os links:
 poetry run python -m scrapy parse <url> --noitems
 ```
@@ -56,7 +56,7 @@ ainda funcione (são seletores diferentes).
 O spider pagina por `provider.get_page_url(page_n)`. Para auditar:
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/scan.py
+poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
 ```
 
 Ele monta a página 2 de cada provider pelo template e diz quantos links ela

@@ -1,19 +1,19 @@
 #!/usr/bin/env python
 """Confere o escopo das mudanças da branch contra a branch de origem.
 
-A skill provider-fix só deve mexer em provider e spider. Este script lista o que
+A skill betor-provider-fix só deve mexer em provider e spider. Este script lista o que
 mudou desde a origem e separa:
 
-- permitido: `betor/providers/`, `betor_scrapy/spiders/`, `tests/` e o próprio
-  `PROVIDERS.md`;
+- permitido: `betor/providers/`, `betor_scrapy/spiders/`, `tests/` (testes
+  unitários do projeto) e o próprio `PROVIDERS.md`;
 - desencorajado: qualquer outro caminho (extensions, services, settings, docs,
   skills, dependências...). Nesses casos a skill deve parar e perguntar ao
   usuário qual é o plano, em vez de implementar por conta própria.
 
 Uso:
-    poetry run python .agents/skills/provider-fix/scripts/escopo.py
-    poetry run python .agents/skills/provider-fix/scripts/escopo.py --origem v2
-    poetry run python .agents/skills/provider-fix/scripts/escopo.py --json
+    poetry run python .agents/skills/betor-provider-fix/scripts/escopo.py
+    poetry run python .agents/skills/betor-provider-fix/scripts/escopo.py --origem v2
+    poetry run python .agents/skills/betor-provider-fix/scripts/escopo.py --json
 
 Código de saída: 0 só mudou o que é permitido, 1 há mudança fora do escopo.
 """

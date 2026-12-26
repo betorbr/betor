@@ -1,12 +1,12 @@
 ---
 title: "Status dos providers"
 updated_at: 2026-12-26
-generated_by: provider-scan
+generated_by: betor-provider-scan
 ---
 
 # Status dos providers
 
-Relatório gerado pela skill `provider-scan` a partir de: URL final via FlareSolverr, cookie `cf_clearance`, listagem da home, página 2 e um item de amostra, todos passando pelo próprio spider.
+Relatório gerado pela skill `betor-provider-scan` a partir de: URL final via FlareSolverr, cookie `cf_clearance`, listagem da home, página 2 e um item de amostra, todos passando pelo próprio spider.
 
 Cada provider tem a data da sua última análise: uma execução com `--provider <slug>` atualiza só aquele provider e preserva os demais.
 
@@ -155,10 +155,10 @@ Cada provider tem a data da sua última análise: uma execução com `--provider
 Para atualizar este relatório:
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/scan.py
+poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
 ```
 
-<!-- provider-scan-data
+<!-- betor-provider-scan-data
 [
     {
         "provider": "comando-torrents",

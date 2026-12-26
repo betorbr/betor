@@ -7,9 +7,9 @@ Com `--provider`, mostra as pendências daquele provider (descrição + correç�
 sugerida) e a data da última análise.
 
 Uso:
-    poetry run python .agents/skills/provider-fix/scripts/pendencias.py
-    poetry run python .agents/skills/provider-fix/scripts/pendencias.py --provider bludv
-    poetry run python .agents/skills/provider-fix/scripts/pendencias.py --json
+    poetry run python .agents/skills/betor-provider-fix/scripts/pendencias.py
+    poetry run python .agents/skills/betor-provider-fix/scripts/pendencias.py --provider bludv
+    poetry run python .agents/skills/betor-provider-fix/scripts/pendencias.py --json
 
 Código de saída: 0 sem pendência, 1 com pendência (ou provider desconhecido).
 """
@@ -27,7 +27,7 @@ _RAIZ = Path(__file__).resolve().parents[4]
 os.chdir(_RAIZ)
 
 RELATORIO = _RAIZ / "PROVIDERS.md"
-MARCADOR_DADOS = "<!-- provider-scan-data"
+MARCADOR_DADOS = "<!-- betor-provider-scan-data"
 FIM_DADOS = "-->"
 
 
@@ -36,13 +36,13 @@ def carregar_providers() -> List[dict]:
         raise SystemExit(
             f"{RELATORIO.name} não existe. Rode antes o relatório da skill "
             "provider-scan:\n  poetry run python "
-            ".agents/skills/provider-scan/scripts/scan.py"
+            ".agents/skills/betor-provider-scan/scripts/scan.py"
         )
     texto = RELATORIO.read_text(encoding="utf-8")
     if MARCADOR_DADOS not in texto:
         raise SystemExit(
             f"{RELATORIO.name} não tem os dados da análise "
-            "(bloco `provider-scan-data`). Regenere com a skill provider-scan."
+            "(bloco `betor-provider-scan-data`). Regenere com a skill betor-provider-scan."
         )
     bloco = texto.split(MARCADOR_DADOS, 1)[1].split(FIM_DADOS, 1)[0].strip()
     try:

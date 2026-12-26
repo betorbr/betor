@@ -10,10 +10,10 @@ estão — inclusive a data de atualização de cada uma — e só os analisados
 reescritos com a data de hoje.
 
 Uso:
-    poetry run python .agents/skills/provider-scan/scripts/scan.py
-    poetry run python .agents/skills/provider-scan/scripts/scan.py --provider bludv
-    poetry run python .agents/skills/provider-scan/scripts/scan.py --stdout
-    poetry run python .agents/skills/provider-scan/scripts/scan.py --sem-parse --json
+    poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
+    poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --provider bludv
+    poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --stdout
+    poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --sem-parse --json
 
 Código de saída: 0 tudo certo, 1 algum provider analisado com pendência.
 """
@@ -41,7 +41,7 @@ from common import (
     url_pagina,
 )
 
-MARCADOR_DADOS = "<!-- provider-scan-data"
+MARCADOR_DADOS = "<!-- betor-provider-scan-data"
 FIM_DADOS = "-->"
 
 
@@ -330,12 +330,12 @@ def montar_relatorio(achados: List[Achado]) -> str:
         "---",
         'title: "Status dos providers"',
         f"updated_at: {hoje()}",
-        "generated_by: provider-scan",
+        "generated_by: betor-provider-scan",
         "---",
         "",
         "# Status dos providers",
         "",
-        "Relatório gerado pela skill `provider-scan` a partir de: URL final via"
+        "Relatório gerado pela skill `betor-provider-scan` a partir de: URL final via"
         " FlareSolverr, cookie `cf_clearance`, listagem da home, página 2 e um item"
         " de amostra, todos passando pelo próprio spider.",
         "",
@@ -374,7 +374,7 @@ def montar_relatorio(achados: List[Achado]) -> str:
         "Para atualizar este relatório:",
         "",
         "```bash",
-        "poetry run python .agents/skills/provider-scan/scripts/scan.py",
+        "poetry run python .agents/skills/betor-provider-scan/scripts/scan.py",
         "```",
         "",
         MARCADOR_DADOS,

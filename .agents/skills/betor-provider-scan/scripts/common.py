@@ -1,4 +1,4 @@
-"""Utilidades compartilhadas pelos scripts da skill provider-scan.
+"""Utilidades compartilhadas pelos scripts da skill betor-provider-scan.
 
 Os scripts assumem que rodam com o repositório como diretório de trabalho, mas
 não confiam nisso: mudam para a raiz do repositório (onde ficam `.env`,
