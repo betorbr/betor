@@ -4,13 +4,18 @@
 A skill não altera código: o resultado é um relatório legível para humanos, com
 uma seção por provider e as pendências de cada um.
 
+O relatório sempre lista **todos** os providers do repositório. Quando a análise
+é de apenas alguns (`--provider`), as seções dos demais são preservadas como
+estão — inclusive a data de atualização de cada uma — e só os analisados são
+reescritos com a data de hoje.
+
 Uso:
     poetry run python .agents/skills/provider-scan/scripts/scan.py
     poetry run python .agents/skills/provider-scan/scripts/scan.py --provider bludv
     poetry run python .agents/skills/provider-scan/scripts/scan.py --stdout
     poetry run python .agents/skills/provider-scan/scripts/scan.py --sem-parse --json
 
-Código de saída: 0 tudo certo, 1 algum provider com pendência.
+Código de saída: 0 tudo certo, 1 algum provider analisado com pendência.
 """
 
 from __future__ import annotations
@@ -19,7 +24,8 @@ import argparse
 import json
 import sys
 from dataclasses import asdict, dataclass, field
-from typing import List, Optional
+from pathlib import Path
+from typing import Dict, List, Optional
 
 from common import (
     CAMINHO_RELATORIO,
@@ -35,6 +41,9 @@ from common import (
     url_pagina,
 )
 
+MARCADOR_DADOS = "<!-- provider-scan-data"
+FIM_DADOS = "-->"
+
 
 @dataclass
 class Pendencia:
@@ -46,6 +55,7 @@ class Pendencia:
 class Achado:
     provider: str
     base_url: str
+    atualizado_em: str = ""
     url_final: str = ""
     status_http: Optional[int] = None
     mensagem: str = ""
@@ -65,7 +75,13 @@ class Achado:
     pendencias: List[Pendencia] = field(default_factory=list)
 
     @property
+    def analisado(self) -> bool:
+        return bool(self.atualizado_em)
+
+    @property
     def estado(self) -> str:
+        if not self.analisado:
+            return "não analisado"
         if self.redirect or self.home_links == 0:
             return "quebrado"
         if self.pendencias:
@@ -74,7 +90,11 @@ class Achado:
 
 
 def analisar(provider, com_parse: bool, timeout: float) -> Achado:
-    achado = Achado(provider=provider.slug, base_url=provider.base_url)
+    achado = Achado(
+        provider=provider.slug,
+        base_url=provider.base_url,
+        atualizado_em=hoje(),
+    )
     achado.cf_configurado = provider.cf_clearance_domain
 
     payload = flaresolverr_get(provider.base_url, timeout=timeout)
@@ -202,81 +222,151 @@ def analisar(provider, com_parse: bool, timeout: float) -> Achado:
     return achado
 
 
-def montar_relatorio(achados: List[Achado], escopo: str) -> str:
+# --------------------------------------------------------------------------
+# persistência: o próprio relatório guarda os dados de cada provider
+# --------------------------------------------------------------------------
+
+
+def carregar_dados(caminho: Path) -> Dict[str, Achado]:
+    if not caminho.exists():
+        return {}
+    texto = caminho.read_text(encoding="utf-8")
+    if MARCADOR_DADOS not in texto:
+        return {}
+    bloco = texto.split(MARCADOR_DADOS, 1)[1].split(FIM_DADOS, 1)[0].strip()
+    try:
+        dados = json.loads(bloco)
+    except json.JSONDecodeError:
+        return {}
+    anteriores: Dict[str, Achado] = {}
+    for dados_provider in dados:
+        pendencias = [
+            Pendencia(**pendencia) for pendencia in dados_provider.pop("pendencias", [])
+        ]
+        achado = Achado(**dados_provider, pendencias=pendencias)
+        anteriores[achado.provider] = achado
+    return anteriores
+
+
+def mesclar(
+    anteriores: Dict[str, Achado], novos: Dict[str, Achado], providers: List
+) -> List[Achado]:
+    """Todos os providers, na ordem do código; o que não foi analisado mantém."""
+    resultado = []
+    for provider in providers:
+        if provider.slug in novos:
+            resultado.append(novos[provider.slug])
+        elif provider.slug in anteriores:
+            resultado.append(anteriores[provider.slug])
+        else:
+            resultado.append(
+                Achado(provider=provider.slug, base_url=provider.base_url)
+            )
+    return resultado
+
+
+# --------------------------------------------------------------------------
+# render
+# --------------------------------------------------------------------------
+
+
+def linhas_provider(achado: Achado) -> List[str]:
+    linhas = ["", f"## {achado.provider}", ""]
+    linhas.append(f"- **Estado**: {achado.estado}")
+    linhas.append(f"- **base_url**: `{achado.base_url}`")
+    if not achado.analisado:
+        linhas += [
+            "",
+            "**Pendências**",
+            "",
+            "- provider ainda não analisado por esta skill; rode "
+            f"`scan.py --provider {achado.provider}`",
+        ]
+        return linhas
+    linhas.append(f"- **Atualizado em**: {achado.atualizado_em}")
+    if achado.url_final:
+        sufixo = " (redirect)" if achado.redirect else ""
+        linhas.append(f"- **URL final**: `{achado.url_final}`{sufixo}")
+    if achado.status_http is not None:
+        linhas.append(f"- **Resposta**: {achado.status_http} — {achado.mensagem or '-'}")
+    if achado.titulo:
+        linhas.append(f"- **Título**: {achado.titulo}")
+    cookies = ", ".join(f"`{cookie}`" for cookie in achado.cf_cookie) or "-"
+    linhas.append(
+        f"- **cf_clearance**: {achado.cf_situacao} "
+        f"(cookie: {cookies}; provider: `{achado.cf_configurado or '-'}`)"
+    )
+    if achado.home_links is not None:
+        linhas.append(
+            f"- **Listagem (home)**: {achado.home_links} links, "
+            f"{achado.home_itens} itens"
+        )
+    if achado.pagina2_links is not None:
+        linhas.append(
+            f"- **Paginação**: `{achado.pagina2_url}` — "
+            f"{achado.pagina2_links} links, {achado.pagina2_itens} itens"
+        )
+    if achado.amostra_url:
+        campos = ", ".join(f"`{campo}`" for campo in achado.amostra_campos) or "-"
+        linhas.append(f"- **Item de amostra**: `{achado.amostra_url}`")
+        linhas.append(f"- **Campos do item**: {campos}")
+
+    linhas += ["", "**Pendências**", ""]
+    if not achado.analisado:
+        linhas.append(
+            "- provider ainda não analisado por esta skill; rode "
+            f"`scan.py --provider {achado.provider}`"
+        )
+    elif not achado.pendencias:
+        linhas.append("- nenhuma")
+    for pendencia in achado.pendencias:
+        linhas.append(f"- {pendencia.descricao}")
+        linhas.append(f"    - correção sugerida: {pendencia.correcao}")
+    return linhas
+
+
+def montar_relatorio(achados: List[Achado]) -> str:
     linhas = [
         "---",
         'title: "Status dos providers"',
         f"updated_at: {hoje()}",
         "generated_by: provider-scan",
-        f"escopo: {escopo}",
         "---",
         "",
         "# Status dos providers",
         "",
-        "Relatório gerado pela skill `provider-scan` a partir de:"
-        " URL final via FlareSolverr, cookie `cf_clearance`, listagem da home,"
-        " página 2 e um item de amostra, todos passando pelo próprio spider.",
+        "Relatório gerado pela skill `provider-scan` a partir de: URL final via"
+        " FlareSolverr, cookie `cf_clearance`, listagem da home, página 2 e um item"
+        " de amostra, todos passando pelo próprio spider.",
         "",
-        "| Provider | Estado | Domínio | cf_clearance | Home | Página 2 |",
-        "|---|---|---|---|---|---|",
+        "Cada provider tem a data da sua última análise: uma execução com"
+        " `--provider <slug>` atualiza só aquele provider e preserva os demais.",
+        "",
+        "| Provider | Estado | Atualizado em | Domínio | cf_clearance | Home | Página 2 |",
+        "|---|---|---|---|---|---|---|",
     ]
     for achado in achados:
-        dominio = "redirect" if achado.redirect else "ok"
+        dominio = "-" if not achado.analisado else ("redirect" if achado.redirect else "ok")
         home = (
-            f"{achado.home_links} links"
-            if achado.home_links is not None
-            else "não checado"
+            f"{achado.home_links} links" if achado.home_links is not None else "-"
         )
         pagina2 = (
             f"{achado.pagina2_links} links"
             if achado.pagina2_links is not None
-            else "não checado"
+            else "-"
         )
         linhas.append(
-            f"| `{achado.provider}` | {achado.estado} | {dominio} | "
-            f"{achado.cf_situacao} | {home} | {pagina2} |"
+            f"| `{achado.provider}` | {achado.estado} | "
+            f"{achado.atualizado_em or '-'} | {dominio} | {achado.cf_situacao or '-'} | "
+            f"{home} | {pagina2} |"
         )
 
     for achado in achados:
-        linhas += ["", f"## {achado.provider}", ""]
-        linhas.append(f"- **Estado**: {achado.estado}")
-        linhas.append(f"- **base_url**: `{achado.base_url}`")
-        if achado.url_final:
-            sufixo = " (redirect)" if achado.redirect else ""
-            linhas.append(f"- **URL final**: `{achado.url_final}`{sufixo}")
-        if achado.status_http is not None:
-            linhas.append(
-                f"- **Resposta**: {achado.status_http} — {achado.mensagem or '-'}"
-            )
-        if achado.titulo:
-            linhas.append(f"- **Título**: {achado.titulo}")
-        cookies = ", ".join(f"`{cookie}`" for cookie in achado.cf_cookie) or "-"
-        linhas.append(
-            f"- **cf_clearance**: {achado.cf_situacao} "
-            f"(cookie: {cookies}; provider: "
-            f"`{achado.cf_configurado or '-'}`)"
-        )
-        if achado.home_links is not None:
-            linhas.append(
-                f"- **Listagem (home)**: {achado.home_links} links, "
-                f"{achado.home_itens} itens"
-            )
-        if achado.pagina2_links is not None:
-            linhas.append(
-                f"- **Paginação**: `{achado.pagina2_url}` — "
-                f"{achado.pagina2_links} links, {achado.pagina2_itens} itens"
-            )
-        if achado.amostra_url:
-            campos = ", ".join(f"`{campo}`" for campo in achado.amostra_campos) or "-"
-            linhas.append(f"- **Item de amostra**: `{achado.amostra_url}`")
-            linhas.append(f"- **Campos do item**: {campos}")
-        linhas += ["", "**Pendências**", ""]
-        if not achado.pendencias:
-            linhas.append("- nenhuma")
-        for pendencia in achado.pendencias:
-            linhas.append(f"- {pendencia.descricao}")
-            linhas.append(f"    - correção sugerida: {pendencia.correcao}")
+        linhas += linhas_provider(achado)
 
+    dados = json.dumps(
+        [asdict(achado) for achado in achados], ensure_ascii=False, indent=4
+    )
     linhas += [
         "",
         "---",
@@ -286,6 +376,10 @@ def montar_relatorio(achados: List[Achado], escopo: str) -> str:
         "```bash",
         "poetry run python .agents/skills/provider-scan/scripts/scan.py",
         "```",
+        "",
+        MARCADOR_DADOS,
+        dados,
+        FIM_DADOS,
         "",
     ]
     return "\n".join(linhas)
@@ -323,30 +417,34 @@ def main() -> int:
     )
     argumentos = parser.parse_args()
 
-    providers = selecionar_providers(argumentos.provider)
-    escopo = ", ".join(provider.slug for provider in providers)
-    achados = [
-        analisar(provider, com_parse=not argumentos.sem_parse, timeout=argumentos.timeout)
-        for provider in providers
-    ]
+    caminho = Path(argumentos.out)
+    anteriores = carregar_dados(caminho)
+    todos_providers = selecionar_providers()
+    selecionados = selecionar_providers(argumentos.provider)
+    novos = {
+        provider.slug: analisar(
+            provider, com_parse=not argumentos.sem_parse, timeout=argumentos.timeout
+        )
+        for provider in selecionados
+    }
+    achados = mesclar(anteriores, novos, todos_providers)
 
     if argumentos.json:
         print(json.dumps([asdict(achado) for achado in achados], indent=2, ensure_ascii=False))
     else:
-        relatorio = montar_relatorio(achados, escopo)
+        relatorio = montar_relatorio(achados)
         if argumentos.stdout:
             print(relatorio)
         else:
-            with open(argumentos.out, "w", encoding="utf-8") as arquivo:
-                arquivo.write(relatorio + "\n")
-            print(f"relatório escrito em {argumentos.out}")
-            for achado in achados:
+            caminho.write_text(relatorio + "\n", encoding="utf-8")
+            print(f"relatório escrito em {caminho}")
+            for achado in novos.values():
                 print(
-                    f"  {achado.provider:<20} {achado.estado:<10} "
+                    f"  {achado.provider:<20} {achado.estado:<14} "
                     f"{len(achado.pendencias)} pendência(s)"
                 )
 
-    return 1 if any(achado.pendencias for achado in achados) else 0
+    return 1 if any(achado.pendencias for achado in novos.values()) else 0
 
 
 if __name__ == "__main__":

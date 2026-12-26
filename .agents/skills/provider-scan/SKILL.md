@@ -50,6 +50,20 @@ O script escreve `PROVIDERS.md` (frontmatter com `updated_at`), imprime um resum
 por provider e sai com código 1 quando há pendência. Para revisar antes de
 commitar: `--stdout`. Para uso programático: `--json`.
 
+### O relatório preserva o que não foi analisado
+
+- `PROVIDERS.md` **sempre lista todos os providers** do repositório, mesmo que a
+execução seja de um só.
+- Cada provider tem a sua própria data (`Atualizado em`); uma execução com
+`--provider <slug>` reescreve só a seção analisada com a data de hoje e
+preserva as outras seções exatamente como estão — inclusive as datas delas.
+O `updated_at` do frontmatter sempre avança.
+- Provider que existe no código e ainda não está no relatório entra como
+`não analisado`, com o comando para analisá-lo.
+- O relatório guarda os dados de cada provider num bloco
+`<!-- provider-scan-data ... -->` no fim do arquivo: é o que permite a atualização
+parcial. **Não editar esse bloco à mão** — rode o script.
+
 ### O que cada provider do relatório traz
 
 - **Estado**: `ok`, `atenção` ou `quebrado` (redirect de domínio ou home sem
@@ -64,7 +78,8 @@ commitar: `--stdout`. Para uso programático: `--json`.
 
 ### Depois de gerar
 
-1. Revisar o diff de `PROVIDERS.md`.
+1. Revisar o diff de `PROVIDERS.md` (numa execução parcial, só a seção analisada
+    muda, além da data do frontmatter).
 2. Commitar o relatório (nunca em `main`): branch própria, mensagem
     `docs: update provider status report` (ou `chore:`), e PR.
 3. Resumir no chat os providers `quebrado`/`atenção` e o que fazer em cada um.
