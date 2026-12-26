@@ -7,7 +7,7 @@ generated_by: betor-provider-scan
 | Provider | Estado | Atualizado em | Pendências |
 |---|---|---|---|
 | `comando-torrents` | atenção | 2026-12-26 | 2 |
-| `bludv` | quebrado | 2026-12-26 | 5 |
+| `bludv` | ok | 2026-12-26 | 0 |
 | `torrent-dos-filmes` | atenção | 2026-12-26 | 2 |
 | `starck-filmes` | ok | 2026-12-26 | 0 |
 | `rede-torrent` | ok | 2026-12-26 | 0 |
@@ -38,32 +38,23 @@ generated_by: betor-provider-scan
 
 ## bludv
 
-- **Estado**: quebrado
+- **Estado**: ok
 - **base_url**: `https://bludv4.com`
 - **Atualizado em**: 2026-12-26
 - **URL final**: `https://bludv4.com/`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: BLUDV FILMES | Baixar Filmes e Séries Torrent Dublados, Animes Torrent
 - **cf_clearance**: não observado nesta execução (cookie: -; provider: `.bludv4.com`)
-- **Listagem (home)**: 0 links, 1 itens (o HTML tem 27 link(s) que parecem item)
-- **Paginação**: `https://bludv4.com/page/2/` — 0 links, 1 itens
-- **Busca**: `https://bludv4.com/?s=matrix` — 0 links, 1 itens
-- **Busca (página 2)**: `https://bludv4.com/page/2/?s=matrix` — 0 links, 0 itens
-- **Item de amostra**: `https://bludv4.com/ben-hur-a-serie-1a-temporada-torrent-2026-web-dl-1080p-nacional/` (URL tirada do HTML da home; a listagem não devolveu links)
-- **Campos do item**: `magnet_uris`, `provider_slug`, `provider_url`
+- **Listagem (home)**: 7 links, 0 itens
+- **Paginação**: `https://bludv4.com/page/2/` — 7 links, 0 itens
+- **Busca**: `https://bludv4.com/?s=luta` — 7 links, 0 itens
+- **Busca (página 2)**: `https://bludv4.com/page/2/?s=luta` — 7 links, 0 itens
+- **Item de amostra**: `https://bludv4.com/ben-hur-a-serie-1a-temporada-torrent-2026-web-dl-1080p-nacional/`
+- **Campos do item**: `imdb_id`, `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `title`, `translated_title`, `year`
 
 **Pendências**
 
-- a home não gerou links de item (seletor de listagem não casou); o HTML da home tem 27 link(s) que parecem item, então o dado está lá e o XPath é que não casa; como o `parse` não reconheceu a listagem, a home caiu em `parse_item` e virou um item
-    - correção sugerida: revisar a condição de `parse` (que separa listagem de item) e os XPath de `parse_page`; se o site trocou de tema, os seletores precisam ser refeitos
-- a página 2 (https://bludv4.com/page/2/) também foi parseada como item: o `parse` não reconhece listagem em nenhuma das duas páginas
-    - correção sugerida: corrigir primeiro a listagem (condição de `parse` e XPath de `parse_page`); o problema não está no template de `page_url`
-- a `search_url` (https://bludv4.com/?s=matrix) foi parseada como item: o `parse` não reconheceu a listagem
-    - correção sugerida: revisar o template de busca do provider e o XPath de listagem do spider; a busca precisa devolver a mesma lista de links da home
-- a `search_page_url` (https://bludv4.com/page/2/?s=matrix) respondeu HTTP 404: a busca do site não tem essa página (o template monta um caminho inexistente)
-    - correção sugerida: corrigir o template de busca para o formato real da paginação de resultados do site
-- item de amostra saiu parcial (sem raw_title) (URL tirada do HTML da home, já que a listagem não devolveu links)
-    - correção sugerida: revisar os XPath de `parse_item` — quando falta conteúdo mas os magnetes vêm, o tema mudou só na parte de informações
+- nenhuma
 
 ## torrent-dos-filmes
 
@@ -244,51 +235,35 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "cf_cookie": [],
         "cf_configurado": ".bludv4.com",
         "cf_situacao": "não observado nesta execução",
-        "home_links": 0,
-        "home_itens": 1,
+        "home_links": 7,
+        "home_itens": 0,
         "pagina2_url": "https://bludv4.com/page/2/",
-        "pagina2_links": 0,
-        "pagina2_itens": 1,
+        "pagina2_links": 7,
+        "pagina2_itens": 0,
         "amostra_url": "https://bludv4.com/ben-hur-a-serie-1a-temporada-torrent-2026-web-dl-1080p-nacional/",
-        "amostra_origem": "html",
+        "amostra_origem": "home",
         "amostra_campos": [
+            "imdb_id",
+            "languages",
             "magnet_uris",
             "provider_slug",
-            "provider_url"
+            "provider_url",
+            "qualitys",
+            "raw_title",
+            "title",
+            "translated_title",
+            "year"
         ],
-        "amostra_faltando": [
-            "raw_title"
-        ],
-        "home_html_candidatos": 27,
-        "busca_qs": "matrix",
-        "busca_url": "https://bludv4.com/?s=matrix",
-        "busca_links": 0,
-        "busca_itens": 1,
-        "busca2_url": "https://bludv4.com/page/2/?s=matrix",
-        "busca2_links": 0,
+        "amostra_faltando": [],
+        "home_html_candidatos": null,
+        "busca_qs": "luta",
+        "busca_url": "https://bludv4.com/?s=luta",
+        "busca_links": 7,
+        "busca_itens": 0,
+        "busca2_url": "https://bludv4.com/page/2/?s=luta",
+        "busca2_links": 7,
         "busca2_itens": 0,
-        "pendencias": [
-            {
-                "descricao": "a home não gerou links de item (seletor de listagem não casou); o HTML da home tem 27 link(s) que parecem item, então o dado está lá e o XPath é que não casa; como o `parse` não reconheceu a listagem, a home caiu em `parse_item` e virou um item",
-                "correcao": "revisar a condição de `parse` (que separa listagem de item) e os XPath de `parse_page`; se o site trocou de tema, os seletores precisam ser refeitos"
-            },
-            {
-                "descricao": "a página 2 (https://bludv4.com/page/2/) também foi parseada como item: o `parse` não reconhece listagem em nenhuma das duas páginas",
-                "correcao": "corrigir primeiro a listagem (condição de `parse` e XPath de `parse_page`); o problema não está no template de `page_url`"
-            },
-            {
-                "descricao": "a `search_url` (https://bludv4.com/?s=matrix) foi parseada como item: o `parse` não reconheceu a listagem",
-                "correcao": "revisar o template de busca do provider e o XPath de listagem do spider; a busca precisa devolver a mesma lista de links da home"
-            },
-            {
-                "descricao": "a `search_page_url` (https://bludv4.com/page/2/?s=matrix) respondeu HTTP 404: a busca do site não tem essa página (o template monta um caminho inexistente)",
-                "correcao": "corrigir o template de busca para o formato real da paginação de resultados do site"
-            },
-            {
-                "descricao": "item de amostra saiu parcial (sem raw_title) (URL tirada do HTML da home, já que a listagem não devolveu links)",
-                "correcao": "revisar os XPath de `parse_item` — quando falta conteúdo mas os magnetes vêm, o tema mudou só na parte de informações"
-            }
-        ]
+        "pendencias": []
     },
     {
         "provider": "torrent-dos-filmes",
