@@ -1,3 +1,5 @@
+from typing import List
+
 import scrapy
 import scrapy.http
 
@@ -18,6 +20,41 @@ class BludvSpider(ProviderSpider, scrapy.Spider):
     name = bludv.slug
     allowed_domains = bludv.domains
 
+    @classmethod
+    def extract_informacoes_text(cls, response: scrapy.http.TextResponse) -> List[str]:
+        """Monta os pares rótulo/valor do bloco `>>INFORMAÇÕES<<` do tema 2026.
+
+        Cada campo é um `div.bp-campo` com o rótulo em `<b>` e o valor em
+        `span.bp-v` (texto) ou nos links do próprio campo (IMDb, ano e gênero).
+        """
+        informacoes_text: List[str] = []
+        campos = response.xpath(
+            "//div[contains(concat(' ', normalize-space(@class), ' '), ' bp-info ')]"
+            "//div[contains(concat(' ', normalize-space(@class), ' '), ' bp-campo ')]"
+        )
+        for campo in campos:
+            label = " ".join(
+                text.strip()
+                for text in campo.xpath(".//b//text()").getall()
+                if text.strip()
+            )
+            value = " ".join(
+                text.strip()
+                for text in campo.xpath(
+                    ".//*[contains(@class, 'bp-v')]//text()"
+                ).getall()
+                if text.strip()
+            )
+            if not value:
+                value = " | ".join(
+                    text.strip()
+                    for text in campo.xpath(".//a//text()").getall()
+                    if text.strip()
+                )
+            if label and value:
+                informacoes_text.extend([label, value])
+        return informacoes_text
+
     def parse(self, response: scrapy.http.Response):
         if response.xpath(LISTING_ITEM_URLS_XPATH):
             yield from self.parse_page(response)
@@ -34,22 +71,25 @@ class BludvSpider(ProviderSpider, scrapy.Spider):
     def parse_item(self, response: scrapy.http.Response):
         assert isinstance(response, scrapy.http.TextResponse)
         loader = ProviderLoader(bludv, response=response)
-        informacoes_text = [
-            t.strip()
-            for t in response.xpath(
-                "(//div[@class='post']//div[@class='content']//p)[strong]//text()"
-            ).getall()
-            if t.strip() not in ["", "\n", ":", ">>INFORMAÇÕES<<"]
-        ]
-        for field, value in extract_fields(informacoes_text):
+        for field, value in extract_fields(self.extract_informacoes_text(response)):
             loader.add_value(field, value)
         loader.add_xpath(
-            "raw_title", "//div[@class='post']//div[@class='title']//h1/text()"
+            "raw_title",
+            "//article//header[contains(@class, 'post-cab')]"
+            "//h1[contains(@class, 'post-titulo')]//text()",
+        )
+        loader.add_xpath(
+            "translated_title",
+            "//div[contains(concat(' ', normalize-space(@class), ' '), ' bp-info ')]"
+            "//div[contains(concat(' ', normalize-space(@class), ' '), ' bp-titulo ')]"
+            "//text()",
         )
         loader.add_xpath("magnet_uris", "//a[starts-with(@href, 'magnet')]/@href")
         loader.add_xpath(
             "imdb_id",
-            "//div[@class='post']//a[starts-with(@href, 'https://www.imdb.com')]/@href",
+            "//div[contains(concat(' ', normalize-space(@class), ' '), ' bp-campo ')"
+            " and contains(concat(' ', normalize-space(@class), ' '), ' bp-imdb ')]"
+            "//a[starts-with(@href, 'https://www.imdb.com')]/@href",
         )
 
         unlocker = getattr(self, "bludv_unlocker", None)
