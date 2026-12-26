@@ -1,7 +1,13 @@
 import base64
+import re
 from typing import Optional
 
 import torf
+
+# Formato de episódio usado pelos releases (S02E01, S02E07-08, ...).
+DETERMINES_EPISODES_REGEX = re.compile(r"(?i)S(?P<season>\d{1,2})E(?P<episode>\d{1,2})")
+# Temporada no nome do release/torrent (S02, ...).
+DETERMINES_SEASON_REGEX = re.compile(r"(?i)S(?P<season>\d{1,2})")
 
 
 def jaccard_similarity(a: str, b: str) -> float:
@@ -33,3 +39,12 @@ def extract_magnet_info_hash(magnet_uri: str) -> Optional[str]:
         return None
 
     return normalize_info_hash(magnet.infohash)
+
+
+def extract_magnet_name(magnet_uri: str) -> Optional[str]:
+    try:
+        magnet = torf.Magnet.from_string(magnet_uri)
+    except torf.MagnetError:
+        return None
+
+    return magnet.dn

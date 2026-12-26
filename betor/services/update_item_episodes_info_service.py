@@ -6,9 +6,7 @@ import motor.motor_asyncio
 from betor.entities import Episode, EpisodesInfo, TorrentInfo
 from betor.exceptions import ItemNotFound
 from betor.repositories import ItemsRepository
-
-DETERMINES_EPISODES_REGEX = re.compile(r"(?i)S(?P<season>\d{1,2})E(?P<episode>\d{1,2})")
-DETERMINES_SEASON_REGEX = re.compile(r"(?i)S(?P<season>\d{1,2})")
+from betor.utils import DETERMINES_EPISODES_REGEX, DETERMINES_SEASON_REGEX
 
 
 class UpdateItemEpisodesInfoService:

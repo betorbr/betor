@@ -40,10 +40,15 @@ class TmdbTrendingStrategy(Strategy):
             for result in data.get("results", []):
                 if isinstance(result, str):
                     continue
-                similarity = jaccard_similarity(
+                name_similarity = jaccard_similarity(
                     result.get("name", ""),
+                    raw_item["translated_title"] or raw_item["title"] or "",
+                )
+                original_name_similarity = jaccard_similarity(
+                    result.get("original_name", ""),
                     raw_item["title"] or raw_item["translated_title"] or "",
                 )
+                similarity = max(name_similarity, original_name_similarity)
                 if similarity < 0.95:
                     continue
                 if result.get("media_type") == "movie":

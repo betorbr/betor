@@ -80,6 +80,33 @@ class TestBestScoredKey:
             DeterminesIMDbTMDBIdsService.best_scored_key(scores)
 
 
+class TestAddItemTypeScores:
+    def test_without_item_type_scores(self):
+        scores = {("tt111111", ItemType.movie): 1.0}
+        assert DeterminesIMDbTMDBIdsService.add_item_type_scores(scores, {}) == scores
+
+    def test_sums_signal_to_matching_type(self):
+        scores = {
+            ("tt111111", ItemType.movie): 100.0,
+            ("tt222222", ItemType.tv): 100.0,
+        }
+        assert DeterminesIMDbTMDBIdsService.add_item_type_scores(
+            scores, {ItemType.tv: 100.0}
+        ) == {
+            ("tt111111", ItemType.movie): 100.0,
+            ("tt222222", ItemType.tv): 200.0,
+        }
+
+    def test_unknown_type_is_not_boosted(self):
+        scores = {("tt111111", None): 100.0}
+        assert (
+            DeterminesIMDbTMDBIdsService.add_item_type_scores(
+                scores, {ItemType.tv: 100.0}
+            )
+            == scores
+        )
+
+
 class TestDetermines:
     @pytest.mark.asyncio
     async def test_determines_with_imdb_and_tmdb_ids(
@@ -235,6 +262,69 @@ class TestDetermines:
             assert result[0] == imdb_id_2
             assert result[2] == tmdb_id
             assert result[4] == ItemType.movie
+
+    @pytest.mark.asyncio
+    async def test_item_type_signal_breaks_tie(
+        self,
+        determines_service: DeterminesIMDbTMDBIdsService,
+        simple_raw_item: RawItem,
+        fake: Faker,
+    ):
+        imdb_movie_id = fake.numerify("tt########")
+        imdb_tv_id = fake.numerify("tt########")
+
+        async def mock_strategies(
+            *args, **kwargs
+        ) -> AsyncGenerator[
+            tuple[object, float, str | None, str | None, ItemType | None], None
+        ]:
+            # movie vem primeiro: sem o sinal de tipo, o empate fica com ele
+            yield (
+                determines_service.strategies[0],
+                100.0,
+                imdb_movie_id,
+                None,
+                ItemType.movie,
+            )
+            yield (
+                determines_service.strategies[0],
+                100.0,
+                imdb_tv_id,
+                None,
+                ItemType.tv,
+            )
+            yield (determines_service.strategies[0], 100.0, None, None, ItemType.tv)
+
+        with mock.patch.object(determines_service, "run_strategies", mock_strategies):
+            result = await determines_service.determines(simple_raw_item)
+            assert result[0] == imdb_tv_id
+            assert result[1] == 200.0
+            assert result[2] is None
+            assert result[3] is None
+            assert result[4] == ItemType.tv
+
+    @pytest.mark.asyncio
+    async def test_item_type_signal_does_not_boost_unknown_type(
+        self,
+        determines_service: DeterminesIMDbTMDBIdsService,
+        simple_raw_item: RawItem,
+        fake: Faker,
+    ):
+        imdb_id = fake.numerify("tt########")
+
+        async def mock_strategies(
+            *args, **kwargs
+        ) -> AsyncGenerator[
+            tuple[object, float, str | None, str | None, ItemType | None], None
+        ]:
+            yield (determines_service.strategies[0], 100.0, imdb_id, None, None)
+            yield (determines_service.strategies[0], 100.0, None, None, ItemType.tv)
+
+        with mock.patch.object(determines_service, "run_strategies", mock_strategies):
+            result = await determines_service.determines(simple_raw_item)
+            assert result[0] == imdb_id
+            assert result[1] == 100.0
+            assert result[4] is None
 
 
 class TestRunStrategies:

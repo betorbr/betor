@@ -50,3 +50,5 @@ StrategyGenerator: TypeAlias = AsyncGenerator[StrategyResult, None]
 ScoreKey: TypeAlias = Tuple[str, Optional["ItemType"]]
 
 Scores: TypeAlias = Dict[ScoreKey, float]
+
+ItemTypeScores: TypeAlias = Dict["ItemType", float]

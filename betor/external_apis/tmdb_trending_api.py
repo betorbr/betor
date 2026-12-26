@@ -33,13 +33,19 @@ class TMDBTrendingAPIError(Exception):
 
 class TMDBTrendingAPI:
     def __init__(
-        self, url: str = "https://www.themoviedb.org/search/trending?query={query}"
+        self,
+        url: str = "https://www.themoviedb.org/search/trending?query={query}",
+        language: str = "pt-BR",
     ):
         self.url = url
+        self.language = language
 
     async def execute(self, query: str):
         async with httpx.AsyncClient() as client:
-            response = await client.get(self.url.format(query=quote(query)))
+            response = await client.get(
+                self.url.format(query=quote(query)),
+                headers={"Accept-Language": f"{self.language};q=0.9"},
+            )
         try:
             response.raise_for_status()
         except httpx.HTTPStatusError as e:
