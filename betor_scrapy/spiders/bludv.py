@@ -7,6 +7,11 @@ from betor_scrapy.utils import extract_fields
 
 from .provider_spider import ProviderSpider
 
+LISTING_ITEM_URLS_XPATH = (
+    "//main[@id='posts']//article//header[contains(@class, 'post-cab')]"
+    "//h2[contains(@class, 'post-titulo')]//a/@href"
+)
+
 
 class BludvSpider(ProviderSpider, scrapy.Spider):
     provider = bludv
@@ -14,17 +19,13 @@ class BludvSpider(ProviderSpider, scrapy.Spider):
     allowed_domains = bludv.domains
 
     def parse(self, response: scrapy.http.Response):
-        if response.xpath(
-            "//div[@class='post']//div[@class='content']//p//a[@class='more-link']"
-        ):
+        if response.xpath(LISTING_ITEM_URLS_XPATH):
             yield from self.parse_page(response)
         else:
             yield from self.parse_item(response)
 
     def parse_page(self, response: scrapy.http.Response):
-        for item_url in response.xpath(
-            "//div[@class='posts']//div[@class='post']//div[@class='title']//a/@href"
-        ).getall():
+        for item_url in response.xpath(LISTING_ITEM_URLS_XPATH).getall():
             yield scrapy.Request(
                 item_url,
                 meta={"cf_clearance_domain": self.provider.cf_clearance_domain},
