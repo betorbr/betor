@@ -36,7 +36,7 @@ Leituras:
 ## Listagem: quais URLs a página gera
 
 ```bash
-poetry run python .agents/skills/provider-scan/scripts/check_parse.py <url-da-listagem>
+poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --url <url-da-listagem>
 # ou, para ver só os links:
 poetry run python -m scrapy parse <url> --noitems
 ```

@@ -12,8 +12,9 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Sequence, Set
+from typing import Dict, Iterable, List, Sequence, Set
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 os.chdir(_REPO_ROOT)
@@ -24,6 +25,8 @@ import httpx  # noqa: E402
 
 from betor.providers import PROVIDERS, Provider  # noqa: E402
 from betor.settings import flaresolverr_settings  # noqa: E402
+
+CAMINHO_RELATORIO = _REPO_ROOT / "PROVIDERS.md"
 
 # Campos que todo item deveria ter quando o seletor do spider está saudável.
 CAMPOS_OBRIGATORIOS: Set[str] = {"magnet_uris", "raw_title"}
@@ -57,11 +60,18 @@ def selecionar_providers(slugs: Sequence[str] = ()) -> List[Provider]:
 
 
 def host(url: str) -> str:
-    return httpx.URL(url).host
+    try:
+        return httpx.URL(url).host or url
+    except Exception:  # noqa: BLE001 - URL malformada é dado de entrada
+        return url
 
 
 def url_pagina(provider: Provider, pagina: int) -> str:
     return provider.get_page_url(pagina)
+
+
+def hoje() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
 # --------------------------------------------------------------------------
@@ -134,7 +144,8 @@ class ResultadoParse:
         if not self.status:
             return "-"
         return ", ".join(
-            f"{codigo}x{quantidade}" for codigo, quantidade in sorted(self.status.items())
+            f"{codigo}x{quantidade}"
+            for codigo, quantidade in sorted(self.status.items())
         )
 
 
@@ -142,7 +153,7 @@ def rodar_scrapy_parse(
     url: str,
     *,
     profundidade: int = 1,
-    sem_itens: bool = True,
+    sem_itens: bool = False,
     timeout: float = 900,
 ) -> ResultadoParse:
     """Roda `scrapy parse` de verdade (mesmos middlewares/spider) e resume."""
@@ -178,8 +189,7 @@ def rodar_scrapy_parse(
     }
     resultado.itens = len(_ITEM.findall(saida))
     if "# Scraped Items" in saida:
-        bloco_itens = saida.split("# Scraped Items", 1)[1]
-        bloco_itens = bloco_itens.split("# Requests", 1)[0]
+        bloco_itens = saida.split("# Scraped Items", 1)[1].split("# Requests", 1)[0]
         resultado.campos = set(_CAMPO.findall(bloco_itens))
     return resultado
 
@@ -198,15 +208,20 @@ def parece_404(titulo: str) -> bool:
     return bool(_TITULO_404.search(titulo or ""))
 
 
-def imprimir_tabela(cabecalho: Sequence[str], linhas: Sequence[Sequence[object]]) -> None:
-    larguras = [len(str(coluna)) for coluna in cabecalho]
-    for linha in linhas:
-        larguras = [
-            max(largura, len(str(valor)))
-            for largura, valor in zip(larguras, linha)
-        ]
-    formatar = "  ".join(f"{{:<{largura}}}" for largura in larguras)
-    print(formatar.format(*cabecalho))
-    print(formatar.format(*["-" * largura for largura in larguras]))
-    for linha in linhas:
-        print(formatar.format(*[str(valor) for valor in linha]))
+def links_presentes_no_html(html: str) -> Set[str]:
+    """Links `<a href>` (absolutos ou não) presentes no HTML bruto."""
+    encontrados = set(re.findall(r'href=["\']([^"\'#]+)["\']', html or ""))
+    return encontrados
+
+
+def normalizar_urls(urls: Iterable[str], base: str) -> Set[str]:
+    normalizadas: Set[str] = set()
+    for url in urls:
+        if url.startswith("http"):
+            normalizadas.add(url.rstrip("/"))
+        else:
+            try:
+                normalizadas.add(str(httpx.URL(base).join(url)).rstrip("/"))
+            except Exception:  # noqa: BLE001
+                continue
+    return normalizadas
