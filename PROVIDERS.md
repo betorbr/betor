@@ -8,7 +8,7 @@ generated_by: betor-provider-scan
 |---|---|---|---|
 | `comando-torrents` | ok | 2026-12-26 | 0 |
 | `bludv` | ok | 2026-12-26 | 0 |
-| `torrent-dos-filmes` | atenção | 2026-12-26 | 2 |
+| `torrent-dos-filmes` | ok | 2026-12-26 | 0 |
 | `starck-filmes` | ok | 2026-12-26 | 0 |
 | `rede-torrent` | ok | 2026-12-26 | 0 |
 | `sem-torrent` | atenção | 2026-12-26 | 2 |
@@ -56,13 +56,13 @@ generated_by: betor-provider-scan
 
 ## torrent-dos-filmes
 
-- **Estado**: atenção
+- **Estado**: ok
 - **base_url**: `https://torrentdosfilmes-v2.xyz/?s`
 - **Atualizado em**: 2026-12-26
 - **URL final**: `https://torrentdosfilmes-v2.xyz/?s`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: Você pesquisou por - Torrent dos Filmes TorrentDosFilmes - Filmes e Series Via Torrent
-- **cf_clearance**: site exige, provider não declara (cookie: `.torrentdosfilmes-v2.xyz`; provider: `-`)
+- **cf_clearance**: ok (cookie: `.torrentdosfilmes-v2.xyz`; provider: `.torrentdosfilmes-v2.xyz`)
 - **Listagem (home)**: 8 links, 0 itens
 - **Paginação**: `https://torrentdosfilmes-v2.xyz/page/2/?s` — 8 links, 0 itens
 - **Busca**: `https://torrentdosfilmes-v2.xyz/?s=matrix` — 5 links, 0 itens
@@ -72,10 +72,12 @@ generated_by: betor-provider-scan
 
 **Pendências**
 
+- nenhuma
+
+**Pendências aceitas**
+
 - a `base_url` carrega query string (`https://torrentdosfilmes-v2.xyz/?s`), então o spider começa numa página de busca e não na home do site; a home de verdade (https://torrentdosfilmes-v2.xyz/) gera 0 link(s) e 1 item(ns) com o spider atual, embora o HTML dela tenha 70 link(s) de item
-    - correção sugerida: apontar `base_url` para a home do site (sem query) e corrigir `parse`/`parse_page`, que não reconhecem a listagem; busca continua em `search_url`/`search_page_url`
-- o site distribui cookie `cf_clearance` (.torrentdosfilmes-v2.xyz) mas o provider não declara `cf_clearance_domain`
-    - correção sugerida: declarar `cf_clearance_domain` com o `domain` do cookie para usar a via 'clearance em cache' (decisão de produto: sem isso todo request passa pelo FlareSolverr)
+    - observação: A `base_url` carrega `?s` de propósito: a home do site não entrega a listagem no markup que o `parse` do spider reconhece (ele cai em `parse_item`), enquanto a busca sem termo (`/?s`) devolve a listagem paginada com `wp-pagenavi` e os posts `post green`/`post blue`. Como `page_url` e as duas URLs de busca já derivam desse mesmo formato, manter as URLs como estão deixa a spider com um único caminho de listagem; apontar a `base_url` para a home exigiria um segundo seletor, usado só por ela.
 
 ## starck-filmes
 
@@ -266,8 +268,8 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "cf_cookie": [
             ".torrentdosfilmes-v2.xyz"
         ],
-        "cf_configurado": null,
-        "cf_situacao": "site exige, provider não declara",
+        "cf_configurado": ".torrentdosfilmes-v2.xyz",
+        "cf_situacao": "ok",
         "home_links": 8,
         "home_itens": 0,
         "pagina2_url": "https://torrentdosfilmes-v2.xyz/page/2/?s",
@@ -294,11 +296,9 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "pendencias": [
             {
                 "descricao": "a `base_url` carrega query string (`https://torrentdosfilmes-v2.xyz/?s`), então o spider começa numa página de busca e não na home do site; a home de verdade (https://torrentdosfilmes-v2.xyz/) gera 0 link(s) e 1 item(ns) com o spider atual, embora o HTML dela tenha 70 link(s) de item",
-                "correcao": "apontar `base_url` para a home do site (sem query) e corrigir `parse`/`parse_page`, que não reconhecem a listagem; busca continua em `search_url`/`search_page_url`"
-            },
-            {
-                "descricao": "o site distribui cookie `cf_clearance` (.torrentdosfilmes-v2.xyz) mas o provider não declara `cf_clearance_domain`",
-                "correcao": "declarar `cf_clearance_domain` com o `domain` do cookie para usar a via 'clearance em cache' (decisão de produto: sem isso todo request passa pelo FlareSolverr)"
+                "correcao": "apontar `base_url` para a home do site (sem query) e corrigir `parse`/`parse_page`, que não reconhecem a listagem; busca continua em `search_url`/`search_page_url`",
+                "chave": "base_url-query",
+                "observacao": "A `base_url` carrega `?s` de propósito: a home do site não entrega a listagem no markup que o `parse` do spider reconhece (ele cai em `parse_item`), enquanto a busca sem termo (`/?s`) devolve a listagem paginada com `wp-pagenavi` e os posts `post green`/`post blue`. Como `page_url` e as duas URLs de busca já derivam desse mesmo formato, manter as URLs como estão deixa a spider com um único caminho de listagem; apontar a `base_url` para a home exigiria um segundo seletor, usado só por ela."
             }
         ]
     },
@@ -424,11 +424,15 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "pendencias": [
             {
                 "descricao": "a página 2 (https://semtorrent.com/2/) não gerou links nem item",
-                "correcao": "conferir o formato real da paginação no HTML e ajustar `page_url`"
+                "correcao": "conferir o formato real da paginação no HTML e ajustar `page_url`",
+                "chave": "",
+                "observacao": ""
             },
             {
                 "descricao": "a `search_page_url` (https://semtorrent.com/matrix/2/) respondeu HTTP 404: a busca do site não tem essa página (o template monta um caminho inexistente)",
-                "correcao": "corrigir o template de busca para o formato real da paginação de resultados do site"
+                "correcao": "corrigir o template de busca para o formato real da paginação de resultados do site",
+                "chave": "",
+                "observacao": ""
             }
         ]
     },
