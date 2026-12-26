@@ -6,7 +6,7 @@ generated_by: betor-provider-scan
 
 | Provider | Estado | Atualizado em | Pendências |
 |---|---|---|---|
-| `comando-torrents` | atenção | 2026-12-26 | 2 |
+| `comando-torrents` | ok | 2026-12-26 | 0 |
 | `bludv` | ok | 2026-12-26 | 0 |
 | `torrent-dos-filmes` | atenção | 2026-12-26 | 2 |
 | `starck-filmes` | ok | 2026-12-26 | 0 |
@@ -16,25 +16,23 @@ generated_by: betor-provider-scan
 
 ## comando-torrents
 
-- **Estado**: atenção
-- **base_url**: `https://comando1.com/`
+- **Estado**: ok
+- **base_url**: `https://comando1.com`
 - **Atualizado em**: 2026-12-26
 - **URL final**: `https://comando1.com/`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: Comando Torrents Filmes via Torrent – ComandoTorrents
 - **cf_clearance**: não observado nesta execução (cookie: -; provider: `.comando1.com`)
 - **Listagem (home)**: 28 links, 0 itens
-- **Paginação**: `https://comando1.com//page/2/` — 12 links, 0 itens
-- **Busca**: `https://comando1.com//?s=matrix` — 0 links, 0 itens
+- **Paginação**: `https://comando1.com/page/2/` — 12 links, 0 itens
+- **Busca**: `https://comando1.com/search/matrix/` — 12 links, 0 itens
+- **Busca (página 2)**: `https://comando1.com/search/matrix/page/2/` — 4 links, 0 itens
 - **Item de amostra**: `https://comando1.com/a-odisseia-torrent-2026-dual-audio-dublado-1080p/`
 - **Campos do item**: `imdb_id`, `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `title`, `translated_title`, `year`
 
 **Pendências**
 
-- o template gera barra duplicada em `page_url` (https://comando1.com//page/2/), `search_url` (https://comando1.com//?s=matrix), `search_page_url` (https://comando1.com//page/2/?s=matrix)
-    - correção sugerida: remover a barra final de `base_url` (os templates já têm `/`)
-- a `search_url` (https://comando1.com//?s=matrix) respondeu HTTP 403/500: a página de resultados não chega a ser obtida (bloqueio do site ou falha do FlareSolverr), então a busca não é parseada
-    - correção sugerida: repetir a análise (e conferir a instância do FlareSolverr); se o bloqueio persistir, nenhum ajuste de template resolve
+- nenhuma
 
 ## bludv
 
@@ -174,7 +172,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
 [
     {
         "provider": "comando-torrents",
-        "base_url": "https://comando1.com/",
+        "base_url": "https://comando1.com",
         "atualizado_em": "2026-12-26",
         "url_final": "https://comando1.com/",
         "status_http": 200,
@@ -186,7 +184,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "cf_situacao": "não observado nesta execução",
         "home_links": 28,
         "home_itens": 0,
-        "pagina2_url": "https://comando1.com//page/2/",
+        "pagina2_url": "https://comando1.com/page/2/",
         "pagina2_links": 12,
         "pagina2_itens": 0,
         "amostra_url": "https://comando1.com/a-odisseia-torrent-2026-dual-audio-dublado-1080p/",
@@ -206,22 +204,13 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "amostra_faltando": [],
         "home_html_candidatos": null,
         "busca_qs": "matrix",
-        "busca_url": "https://comando1.com//?s=matrix",
-        "busca_links": 0,
+        "busca_url": "https://comando1.com/search/matrix/",
+        "busca_links": 12,
         "busca_itens": 0,
-        "busca2_url": "https://comando1.com//page/2/?s=matrix",
-        "busca2_links": null,
-        "busca2_itens": null,
-        "pendencias": [
-            {
-                "descricao": "o template gera barra duplicada em `page_url` (https://comando1.com//page/2/), `search_url` (https://comando1.com//?s=matrix), `search_page_url` (https://comando1.com//page/2/?s=matrix)",
-                "correcao": "remover a barra final de `base_url` (os templates já têm `/`)"
-            },
-            {
-                "descricao": "a `search_url` (https://comando1.com//?s=matrix) respondeu HTTP 403/500: a página de resultados não chega a ser obtida (bloqueio do site ou falha do FlareSolverr), então a busca não é parseada",
-                "correcao": "repetir a análise (e conferir a instância do FlareSolverr); se o bloqueio persistir, nenhum ajuste de template resolve"
-            }
-        ]
+        "busca2_url": "https://comando1.com/search/matrix/page/2/",
+        "busca2_links": 4,
+        "busca2_itens": 0,
+        "pendencias": []
     },
     {
         "provider": "bludv",
