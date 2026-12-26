@@ -141,11 +141,14 @@ def test_readme_has_a_single_torrent_stats_table():
 def test_readme_documents_scrapyd_flaresolverr_settings():
     """The two Scrapy-side FlareSolverr settings are listed with their defaults and a note."""
     text = readme_text()
-    documented = table(section(text, ENV_SECTION))
+    env_section = section(text, ENV_SECTION)
+    documented = table(env_section)
 
     for name, default in SCRAPYD_VARS.items():
         assert documented.get(name) == default
-        assert "scrapyd" in row(section(text, ENV_SECTION), name).lower()
+        row_text = row(env_section, name).lower()
+        assert "scrapyd" in row_text
+        assert "não pela api" in row_text
 
 
 def test_readme_s3_block_lists_the_dump_env():
@@ -160,9 +163,13 @@ def test_readme_s3_block_lists_the_dump_env():
 def test_readme_explains_dump_file_url_and_cache():
     """The subsection states the file name, how download_url is composed, and the cache TTL."""
     s3_section = section(readme_text(), S3_SECTION)
+    flat = " ".join(s3_section.replace("`", "").split())
 
     assert "items_<timestamp>_<uuid>.json" in s3_section
-    assert "DOWNLOAD_ITEMS_STORE_PUBLIC_DOWNLOAD_BASE_URL" in s3_section
+    assert (
+        "DOWNLOAD_ITEMS_STORE_PUBLIC_DOWNLOAD_BASE_URL mais o nome do arquivo" in flat
+    )
+    assert "mesmo bucket/prefixo" in flat
     assert "DOWNLOAD_ITEMS_CACHE_TTL_SECONDS" in s3_section
     assert "3600" in s3_section
 
