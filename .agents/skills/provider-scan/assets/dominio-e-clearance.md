@@ -33,15 +33,19 @@ Detalhes que enganam:
 
 - **Não** vem em `solution.headers`. O bloco de headers pode vir vazio e não
     expõe `set-cookie`; os cookies são a fonte de verdade. É justamente
-    `cookie["domain"]` que o middleware grava no Redis.
+    `cookie["domain"]` que `CloudflareDownloaderResponseMiddleware` grava no Redis.
 - **`cf_clearance_domain` é uma chave, não um rótulo.** O middleware grava
-    `flaresolverr:cf_clearance:{domain}` e a leitura usa o valor do provider; se
-    não bater **exatamente** (inclusive o ponto inicial, `.provider.tld` vs
-    `provider.tld`), o clearance existe e nunca é usado. Sintoma: stats de
-    `solved_with_cf_clearance` em zero e tudo sempre passando pelo FlareSolverr.
+    `flaresolverr:cf_clearance:{domain}` e
+    `FlareSolverrExtension.get_cf_clearance_session()` busca com o valor do
+    provider; se não bater **exatamente** (inclusive o ponto inicial,
+    `.provider.tld` vs `provider.tld`), o clearance existe e nunca é usado.
+    Sintoma: stats `cf_downloader/solved_with_cf_clearance` em zero e tudo sempre
+    passando pelo FlareSolverr.
 - **Sem desafio, sem cookie.** A instância pode responder
     `Challenge not detected!` e não emitir `cf_clearance`; nesse caso não há valor
-    para descobrir e o provider mantém o que já tem.
+    para descobrir. Se o domínio mudou e não veio cookie, use a convenção
+    `.<host novo>` como valor provisório — o que não pode é o campo continuar
+    apontando para o domínio antigo.
 - **Site com cookie mas provider sem campo** é um achado legítimo: o provider
     nunca usa a via "clearance em cache". Declarar ou não é decisão de produto —
     o script apenas acusa.

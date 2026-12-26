@@ -23,9 +23,16 @@ O que **não** acontece: as pipelines ficam de fora. Nada é gravado em
 | `# Scraped Items` | item depois do loader/processors (é o que a pipeline receberia) |
 | `# Requests` | links que o callback mandou seguir (vazio = nenhum `yield`) |
 
+O item não é JSON: é o `pprint` de um objeto Python, com `set`s para
+`qualitys`/`languages` e enums no meio (`<QualityEnum.webdl: 'WEBDL'>`). Para
+comparar valores, normalize antes (conjunto, sem pontuação, sem caixa).
+
 Leituras:
 
-- item com todos os campos esperados → spider saudável;
+- item completo → spider saudável. O conjunto esperado é: `raw_title`,
+    `title`/`translated_title`, `magnet_uris` e, quando a página tem, `imdb_id`,
+    `languages`, `qualitys`, `year` (além de `provider_slug`/`provider_url`, que o
+    loader sempre põe);
 - item **parcial** (só `provider_slug`/`provider_url`, por exemplo) → os XPath
     de conteúdo não casaram: tema novo ou markup alterado;
 - `# Scraped Items: []` e `# Requests: [...]` → callback de listagem, ok;
@@ -92,6 +99,9 @@ saída padrão (é o que os scripts desta skill fazem).
     `[RedisCacheStorage] Redis not available!`.
 - `503`/`403` intermitente: repita antes de acusar seletor. `403` com título
     `Just a moment...` é desafio Cloudflare (caminho do FlareSolverr).
+- `HTTPCACHE_IGNORE_HTTP_CODES` só ignora o que está na lista (padrão: `500`):
+    um `404`/`403` pode vir do cache e enganar o diagnóstico até expirar
+    (`-s HTTPCACHE_ENABLED=0` resolve).
 - `ScrapyDeprecationWarning: ... requires a spider argument` → aviso do Scrapy
     sobre assinatura de middlewares/extensions, pré-existente.
 

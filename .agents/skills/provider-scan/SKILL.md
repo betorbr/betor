@@ -163,8 +163,8 @@ poetry run python .agents/skills/provider-scan/scripts/diagnostico.py --provider
 
 Referência para fundamentar cada linha (e citar no relatório):
 `assets/contexto-scraping.md`, `assets/dominio-e-clearance.md`,
-`assets/parse-e-diagnostico.md`. O guia humano equivalente é
-`docs/depuracao-e-atualizacao-de-spiders.md`.
+`assets/parse-e-diagnostico.md` — são a fonte de conhecimento da skill, que é
+autossuficiente.
 
 ## Regras
 
