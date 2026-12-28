@@ -69,8 +69,6 @@ pytest-cov = "^6.2.1"
 flower = "^2.0.1"
 faker = "^37.5.3"
 types-setuptools = "^80.9.0.20250809"
-pyyaml = "^6.0.5"
-types-pyyaml = "^6.0.12.20261226"
 
 [tool.isort]
 profile = "black"

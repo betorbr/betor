@@ -27,4 +27,3 @@ repos:
     exclude: ^\.agents/
     additional_dependencies:
     - types-requests
-    - types-pyyaml
