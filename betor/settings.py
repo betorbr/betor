@@ -1,6 +1,25 @@
-from typing import Optional
+from typing import Annotated, Any, Dict, Optional
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BeforeValidator, computed_field
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+def parse_headers(value: Any) -> Optional[Dict[str, str]]:
+    if value is None or isinstance(value, dict):
+        return value
+    headers = {}
+    for item in str(value).split(","):
+        if not item.strip():
+            continue
+        key, _, header_value = item.partition("=")
+        if key.strip():
+            headers[key.strip()] = header_value.strip()
+    return headers or None
+
+
+OtelHeaders = Annotated[
+    Optional[Dict[str, str]], NoDecode, BeforeValidator(parse_headers)
+]
 
 
 class FlareSolverrSettings(BaseSettings):
@@ -108,6 +127,28 @@ class InfluxDBStatsCollectorSettings(BaseSettings):
     token: Optional[str] = None
     measurement_name: str = "scrapy_stats"
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def enabled(self) -> bool:
+        return bool(self.host)
+
+
+class OtelStatsCollectorSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_prefix="otel_stats_collector_", extra="allow"
+    )
+
+    metrics_endpoint: Optional[str] = None
+    headers: OtelHeaders = None
+    service_name: str = "betor-scrapy"
+    timeout: int = 30
+    flush_timeout_millis: int = 3000
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def enabled(self) -> bool:
+        return bool(self.metrics_endpoint)
+
 
 class DownloadItemsCacheSettings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -128,5 +169,6 @@ itmdb_api_settings = ITMDBApiSettings()
 store_torrent_file_settings = StoreTorrentFileSettings()
 torrent_stats_settings = TorrentStatsSettings()
 influx_db_stats_collector_settings = InfluxDBStatsCollectorSettings()
+otel_stats_collector_settings = OtelStatsCollectorSettings()
 download_items_store_settings = DownloadItemsStoreSettings()
 download_items_cache_settings = DownloadItemsCacheSettings()

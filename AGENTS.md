@@ -37,9 +37,10 @@ Stack: Python 3.13+, FastAPI (API), Scrapy + Scrapyd (scraping), Celery (workers
 - `betor/settings.py` — configuration via pydantic-settings, one class per section with an env prefix (e.g. `database_mongo_db_`, `betor_celery_`, `scrapyd_`); values are read from `.env`
 - `betor_scrapy/spiders/` — one module per provider, subclassing `provider_spider.ProviderSpider` (+ `mixins.py`)
 - `betor_scrapy/pipelines|middlewares|extensions|processors.py|loaders.py` — scraping infrastructure
+- `betor_scrapy/stats/` — Scrapy stats collectors (`InfluxDBStatsCollector`, `OpenTelemetryStatsCollector`); `STATS_CLASS` picks OTel > InfluxDB > memory in `betor_scrapy/settings.py`
 - `tests/` — unit tests (mirroring the `betor/` and `betor_scrapy/` structure), no external services needed
 - `acceptance_tests/` — full-stack validation with `acceptance-tests.docker-compose.yml`
-- `docker-compose.yml` — full stack (MongoDB, Redis, FlareSolverr, Scrapyd, Celery workers, API, Nginx, optional InfluxDB/Grafana)
+- `docker-compose.yml` — base stack (MongoDB, Redis, FlareSolverr, Scrapyd, Celery worker/flower, API, Nginx); `docker-compose.otel.yml` — base + OTel Collector and Prometheus (`--env-file .docker.otel.env`); `docker-compose.influxdb.yml` — base + InfluxDB 3 and InfluxDB 3 Explorer (`--env-file .docker.influx.env`)
 - `.github/workflows/ci.yml` (lint, typing, unit tests) and `cd.yml` (Docker build and publish to GHCR on tags)
 
 ### Adding a new provider
