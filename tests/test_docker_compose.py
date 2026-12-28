@@ -127,6 +127,18 @@ def test_otel_collector_service_publishes_both_ports() -> None:
     assert "8889:8889" in ports
 
 
+def test_influx_compose_publishes_the_influxdb_port() -> None:
+    compose = load_compose("docker-compose.influxdb.yml")
+
+    assert "8181:8181" in compose["services"]["influxdb"]["ports"]
+
+
+def test_influx_compose_scrapyd_waits_for_influxdb() -> None:
+    compose = load_compose("docker-compose.influxdb.yml")
+
+    assert "influxdb" in compose["services"]["scrapyd"]["depends_on"]
+
+
 def test_prometheus_scrapes_the_collector() -> None:
     config = yaml.safe_load((ROOT / "docker/prometheus/prometheus.yml").read_text())
 
