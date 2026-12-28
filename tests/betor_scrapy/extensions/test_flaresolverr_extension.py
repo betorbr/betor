@@ -45,3 +45,32 @@ def test_session_create_timeout_falls_back_to_five_without_the_setting(
     extension: Any,
 ) -> None:
     assert extension().flaresolverr_session_create_timeout == 5
+
+
+def test_session_prefix_comes_from_the_scrapy_settings(extension: Any) -> None:
+    assert extension(FLARESOLVERR_SESSION_PREFIX="betor:").session_prefix == "betor:"
+
+
+def test_redis_cf_clearance_key_comes_from_the_scrapy_settings(
+    extension: Any,
+) -> None:
+    assert (
+        extension(
+            FLARESOLVERR_REDIS_CF_CLEARANCE_KEY="betor:cf:{domain}"
+        ).redis_cf_clearance_key
+        == "betor:cf:{domain}"
+    )
+
+
+def test_max_sessions_comes_from_the_scrapy_settings(extension: Any) -> None:
+    assert extension(FLARESOLVERR_MAX_SESSIONS=1).max_sessions == 1
+
+
+def test_flaresolverr_settings_defaults_without_the_settings(
+    extension: Any,
+) -> None:
+    built = extension()
+
+    assert built.session_prefix == "flaresolverr-extension:"
+    assert built.redis_cf_clearance_key == "flaresolverr:cf_clearance:{domain}"
+    assert built.max_sessions == 3
