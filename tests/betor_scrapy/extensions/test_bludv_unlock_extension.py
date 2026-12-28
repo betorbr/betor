@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+import torf
 
 from betor_scrapy.extensions.bludv_unlock_extension import UnlockBludvGateExtension
 
@@ -24,6 +25,37 @@ class TestUnlockBludvGateExtension:
     def test_extract_magnet_none(self):
         html = "<html><body>No magnet here</body></html>"
         assert UnlockBludvGateExtension._extract_magnet(html) is None
+
+    def test_extract_magnet_unescapes_html_entities(self):
+        html = (
+            '<script>var u="magnet:?xt=urn:btih:fc55295b37b371a3fabc79c74ff33be8f544ffbc'
+            "&amp;dn=Ebenezer%20e%20os%20Fantasmas&amp;tr=udp%3A%2F%2Ftracker.test%3A80"
+            '";</script>'
+        )
+        assert UnlockBludvGateExtension._extract_magnet(html) == (
+            "magnet:?xt=urn:btih:fc55295b37b371a3fabc79c74ff33be8f544ffbc"
+            "&dn=Ebenezer%20e%20os%20Fantasmas&tr=udp%3A%2F%2Ftracker.test%3A80"
+        )
+
+    def test_extract_magnet_fallback_unescapes_html_entities(self):
+        html = '<a href="magnet:?xt=urn:btih:7890&amp;dn=Filme%202026">Download</a>'
+        assert (
+            UnlockBludvGateExtension._extract_magnet(html)
+            == "magnet:?xt=urn:btih:7890&dn=Filme%202026"
+        )
+
+    def test_extract_magnet_is_parseable_by_torf(self):
+        """O valor extraído precisa passar no `torf`, senão o item não é criado."""
+        html = (
+            '<script>var u="magnet:?xt=urn:btih:fc55295b37b371a3fabc79c74ff33be8f544ffbc'
+            "&amp;dn=Ebenezer%20e%20os%20Fantasmas&amp;xl=2957371411"
+            '&amp;tr=udp%3A%2F%2Ftracker.test%3A80";</script>'
+        )
+        magnet_uri = UnlockBludvGateExtension._extract_magnet(html)
+        assert magnet_uri
+        magnet = torf.Magnet.from_string(magnet_uri)
+        assert magnet.dn == "Ebenezer e os Fantasmas"
+        assert magnet.xt == "urn:btih:fc55295b37b371a3fabc79c74ff33be8f544ffbc"
 
     def test_from_crawler_assertion(self):
         crawler = MagicMock()

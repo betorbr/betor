@@ -1,6 +1,7 @@
 import logging
 import re
 import time
+from html import unescape
 from typing import Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -75,12 +76,18 @@ class UnlockBludvGateExtension:
 
     @staticmethod
     def _extract_magnet(html: str) -> Optional[str]:
+        """Extrai o magnet do HTML do callback, desescapando entidades.
+
+        O callback do gate serve o magnet dentro de uma string JavaScript com
+        `&` escapado (`&amp;`). Devolver o valor escapado quebra o parse do
+        magnet (`amp;dn: Unknown parameter` no `torf`) e o item nem é criado.
+        """
         match = re.search(r"var\s+u\s*=\s*\"(magnet:\?[^\"]+)\"", html)
         if match:
-            return match.group(1)
+            return unescape(match.group(1))
         fallback = re.search(r'(magnet:\?[^\s"\']+)', html)
         if fallback:
-            return fallback.group(1)
+            return unescape(fallback.group(1))
         return None
 
     def _full_resolve_flow(self, gate_url: str) -> Optional[str]:
