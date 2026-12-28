@@ -12,8 +12,8 @@ from scrapy.settings import Settings
 
 from betor_scrapy.stats import opentelemetry_stats
 from betor_scrapy.stats.opentelemetry_stats import (
+    DEFAULT_FLUSH_TIMEOUT_MILLIS,
     ELAPSED_TIME_BUCKETS,
-    FLUSH_TIMEOUT_MILLIS,
     OpenTelemetryStatsCollector,
     parse_headers,
     resolve_metrics_endpoint,
@@ -32,6 +32,7 @@ class FakeExporter(MetricExporter):
         super().__init__()
         self.endpoint = endpoint
         self.headers = headers
+        self.timeout = kwargs.get("timeout")
         self.exported: List[MetricsData] = []
         self.export_calls = 0
         self.error: Optional[Exception] = None
@@ -271,8 +272,26 @@ def test_close_spider_flushes_the_provider(
     collector.close_spider()
 
     exporter = exporters.instances[0]
-    assert flushes == [FLUSH_TIMEOUT_MILLIS]
+    assert flushes == [DEFAULT_FLUSH_TIMEOUT_MILLIS]
     assert only_point(exporter, "scrapy_stats_downloader_request_count").value == 3
+
+
+def test_flush_timeout_comes_from_the_collector_settings(
+    exporters: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    collector = build_collector(OTEL_STATS_COLLECTOR_FLUSH_TIMEOUT_MILLIS=750)
+    flushes: List[Any] = []
+    real_force_flush = collector.provider.force_flush
+
+    def spy(timeout_millis: Any = None, *args: Any, **kwargs: Any) -> bool:
+        flushes.append(timeout_millis)
+        return real_force_flush(timeout_millis=timeout_millis)
+
+    monkeypatch.setattr(collector.provider, "force_flush", spy)
+    collector.set_stats({"downloader/request_count": 1})
+    collector.close_spider()
+
+    assert flushes == [750]
 
 
 def test_exporter_failure_does_not_break_close_spider(exporters: Any) -> None:
@@ -288,7 +307,7 @@ def test_exporter_failure_does_not_break_close_spider(exporters: Any) -> None:
 
 
 def test_service_name_comes_from_the_environment(exporters: Any) -> None:
-    collector = build_collector(OTEL_SERVICE_NAME="betor-scrapy")
+    collector = build_collector(OTEL_STATS_COLLECTOR_SERVICE_NAME="betor-scrapy")
     persist(collector, {"downloader/request_count": 1})
 
     metrics_data = exporters.instances[0].exported[0]
@@ -313,16 +332,17 @@ def test_two_spiders_do_not_mix_values(exporters: Any) -> None:
     assert dict(second_point.attributes) == {"spider_name": "bludv"}
 
 
-def test_metrics_endpoint_comes_from_the_standard_variables(exporters: Any) -> None:
+def test_metrics_endpoint_comes_from_the_collector_settings(exporters: Any) -> None:
     build_collector(
-        OTEL_EXPORTER_OTLP_ENDPOINT="http://collector:4318",
-        OTEL_EXPORTER_OTLP_METRICS_ENDPOINT="http://metrics:4318",
-        OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer token,X-Scope=betor",
+        OTEL_STATS_COLLECTOR_ENDPOINT="http://collector:4318",
+        OTEL_STATS_COLLECTOR_METRICS_ENDPOINT="http://metrics:4318",
+        OTEL_STATS_COLLECTOR_HEADERS="Authorization=Bearer token,X-Scope=betor",
     )
 
     exporter = exporters.instances[0]
     assert exporter.endpoint == "http://metrics:4318/v1/metrics"
     assert exporter.headers == {"Authorization": "Bearer token", "X-Scope": "betor"}
+    assert exporter.timeout == 30
 
 
 def test_resolve_metrics_endpoint() -> None:

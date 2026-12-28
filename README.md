@@ -99,15 +99,17 @@ código: quando ele é `None`, a variável aparece vazia.
 | `DOWNLOAD_ITEMS_STORE_PUBLIC_DOWNLOAD_BASE_URL` | vazio | base pública que monta o `download_url` devolvido no dump |
 | `DOWNLOAD_ITEMS_CACHE_CACHE_KEY` | `admin:download_items:cache` | chave do Redis onde o dump é cacheado |
 | `DOWNLOAD_ITEMS_CACHE_TTL_SECONDS` | `3600` | validade em segundos do cache do dump |
-| `INFLUXDB_STATS_COLLECTOR_HOST` | vazio | host do InfluxDB para as métricas do Scrapy - usado quando o OTel não está configurado |
+| `INFLUXDB_STATS_COLLECTOR_HOST` | vazio | host do InfluxDB para as métricas do Scrapy; preenchido, ele liga o coletor InfluxDB (usado quando o OTel não está configurado) |
 | `INFLUXDB_STATS_COLLECTOR_ORG` | vazio | organização do InfluxDB |
 | `INFLUXDB_STATS_COLLECTOR_DATABASE` | `betor_stats` | database do InfluxDB |
 | `INFLUXDB_STATS_COLLECTOR_TOKEN` | vazio | token de escrita no InfluxDB |
 | `INFLUXDB_STATS_COLLECTOR_MEASUREMENT_NAME` | `scrapy_stats` | measurement das métricas do Scrapy |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | vazio | endpoint do receptor OTLP/HTTP (`http://otel-collector:4318` no compose `otel`) - lida pelo exporter OTel, não pelas settings do BeTor |
-| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | vazio | endpoint só de métricas, tem precedência sobre `OTEL_EXPORTER_OTLP_ENDPOINT` - lida pelo exporter OTel, não pelas settings do BeTor |
-| `OTEL_SERVICE_NAME` | `betor-scrapy` | `service.name` do resource das métricas - lida pelo exporter OTel, não pelas settings do BeTor |
-| `OTEL_EXPORTER_OTLP_HEADERS` | vazio | headers do export, no formato `chave=valor,chave=valor` - lida pelo exporter OTel, não pelas settings do BeTor |
+| `OTEL_STATS_COLLECTOR_ENDPOINT` | vazio | endpoint do receptor OTLP/HTTP (`http://otel-collector:4318` no compose `otel`); preenchido, ele liga o coletor OTel |
+| `OTEL_STATS_COLLECTOR_METRICS_ENDPOINT` | vazio | endpoint só de métricas, tem precedência sobre `OTEL_STATS_COLLECTOR_ENDPOINT` |
+| `OTEL_STATS_COLLECTOR_HEADERS` | vazio | headers do export, no formato `chave=valor,chave=valor` |
+| `OTEL_STATS_COLLECTOR_SERVICE_NAME` | `betor-scrapy` | `service.name` do resource das métricas |
+| `OTEL_STATS_COLLECTOR_TIMEOUT` | `30` | timeout em segundos de cada export |
+| `OTEL_STATS_COLLECTOR_FLUSH_TIMEOUT_MILLIS` | `3000` | espera do flush das métricas antes do `close_spider` retornar |
 
 ### Dump de itens no S3
 
@@ -163,10 +165,10 @@ resposta.
 ## Coleta de métricas
 
 O Scrapy exporta as métricas de cada raspagem por um coletor de stats escolhido em
-`betor_scrapy/settings.py`, na ordem: **OpenTelemetry** quando `OTEL_EXPORTER_OTLP_ENDPOINT` (ou
-`OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`) está definido, **InfluxDB** quando
+`betor_scrapy/settings.py`, na ordem: **OpenTelemetry** quando `OTEL_STATS_COLLECTOR_ENDPOINT` (ou
+`OTEL_STATS_COLLECTOR_METRICS_ENDPOINT`) está definido, **InfluxDB** quando
 `INFLUXDB_STATS_COLLECTOR_HOST` está definido, e `MemoryStatsCollector` (nada é exportado) quando
-nenhum dos dois está.
+nenhum dos dois está. Cada arquivo de settings expõe um `enabled` calculado a partir disso.
 
 No caminho OTel o exporter é OTLP/HTTP: o coletor manda o snapshot do fim de cada raspagem para
 `<endpoint>/v1/metrics` e faz flush antes de fechar o spider. O `docker-compose.otel.yml` sobe o

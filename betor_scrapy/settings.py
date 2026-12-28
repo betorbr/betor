@@ -5,14 +5,10 @@ from betor.settings import (
 )
 
 
-def resolve_stats_class(
-    otel_endpoint: str | None,
-    otel_metrics_endpoint: str | None,
-    influx_host: str | None,
-) -> str:
-    if otel_endpoint or otel_metrics_endpoint:
+def resolve_stats_class(otel_enabled: bool, influx_enabled: bool) -> str:
+    if otel_enabled:
         return "betor_scrapy.stats.OpenTelemetryStatsCollector"
-    if influx_host:
+    if influx_enabled:
         return "betor_scrapy.stats.InfluxDBStatsCollector"
     return "scrapy.statscollectors.MemoryStatsCollector"
 
@@ -52,18 +48,19 @@ USER_AGENTS = [
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_1) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.1 Safari/605.1.15",
 ]
 STATS_CLASS = resolve_stats_class(
-    otel_stats_collector_settings.otel_exporter_otlp_endpoint,
-    otel_stats_collector_settings.otel_exporter_otlp_metrics_endpoint,
-    influx_db_stats_collector_settings.host,
+    otel_stats_collector_settings.enabled,
+    influx_db_stats_collector_settings.enabled,
 )
 INFLUXDB_HOST = influx_db_stats_collector_settings.host
 INFLUXDB_ORG = influx_db_stats_collector_settings.org
 INFLUXDB_DATABASE = influx_db_stats_collector_settings.database
 INFLUXDB_TOKEN = influx_db_stats_collector_settings.token
 INFLUXDB_MEASUREMENT_NAME = influx_db_stats_collector_settings.measurement_name
-OTEL_EXPORTER_OTLP_ENDPOINT = otel_stats_collector_settings.otel_exporter_otlp_endpoint
-OTEL_EXPORTER_OTLP_METRICS_ENDPOINT = (
-    otel_stats_collector_settings.otel_exporter_otlp_metrics_endpoint
+OTEL_STATS_COLLECTOR_ENDPOINT = otel_stats_collector_settings.endpoint
+OTEL_STATS_COLLECTOR_METRICS_ENDPOINT = otel_stats_collector_settings.metrics_endpoint
+OTEL_STATS_COLLECTOR_HEADERS = otel_stats_collector_settings.headers
+OTEL_STATS_COLLECTOR_SERVICE_NAME = otel_stats_collector_settings.service_name
+OTEL_STATS_COLLECTOR_TIMEOUT = otel_stats_collector_settings.timeout
+OTEL_STATS_COLLECTOR_FLUSH_TIMEOUT_MILLIS = (
+    otel_stats_collector_settings.flush_timeout_millis
 )
-OTEL_EXPORTER_OTLP_HEADERS = otel_stats_collector_settings.otel_exporter_otlp_headers
-OTEL_SERVICE_NAME = otel_stats_collector_settings.otel_service_name

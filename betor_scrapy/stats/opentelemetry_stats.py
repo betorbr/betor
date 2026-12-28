@@ -15,7 +15,8 @@ METRIC_PREFIX = "scrapy_stats"
 DEFAULT_SERVICE_NAME = "betor-scrapy"
 DEFAULT_METRICS_ENDPOINT = "http://localhost:4318"
 METRICS_PATH = "/v1/metrics"
-FLUSH_TIMEOUT_MILLIS = 3000
+DEFAULT_TIMEOUT = 30
+DEFAULT_FLUSH_TIMEOUT_MILLIS = 3000
 EXPORT_INTERVAL_MILLIS = 60 * 1000
 ELAPSED_TIME_BUCKETS = (5, 15, 30, 60, 120, 300, 600, 1800, 3600)
 
@@ -114,10 +115,11 @@ class OpenTelemetryStatsCollector(StatsCollector):
         settings = self._crawler.settings
         self.exporter = OTLPMetricExporter(
             endpoint=resolve_metrics_endpoint(
-                settings.get("OTEL_EXPORTER_OTLP_ENDPOINT"),
-                settings.get("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"),
+                settings.get("OTEL_STATS_COLLECTOR_ENDPOINT"),
+                settings.get("OTEL_STATS_COLLECTOR_METRICS_ENDPOINT"),
             ),
-            headers=parse_headers(settings.get("OTEL_EXPORTER_OTLP_HEADERS")),
+            headers=parse_headers(settings.get("OTEL_STATS_COLLECTOR_HEADERS")),
+            timeout=settings.getint("OTEL_STATS_COLLECTOR_TIMEOUT", DEFAULT_TIMEOUT),
         )
         self.reader = PeriodicExportingMetricReader(
             self.exporter, export_interval_millis=EXPORT_INTERVAL_MILLIS
@@ -126,7 +128,7 @@ class OpenTelemetryStatsCollector(StatsCollector):
             metric_readers=[self.reader],
             resource=Resource.create(
                 {
-                    SERVICE_NAME: settings.get("OTEL_SERVICE_NAME")
+                    SERVICE_NAME: settings.get("OTEL_STATS_COLLECTOR_SERVICE_NAME")
                     or DEFAULT_SERVICE_NAME
                 }
             ),
@@ -201,6 +203,11 @@ class OpenTelemetryStatsCollector(StatsCollector):
         for spec, value, labels in self._iter_observations(stats):
             self._record(spec, value, {**base_labels, **labels})
         try:
-            self.provider.force_flush(timeout_millis=FLUSH_TIMEOUT_MILLIS)
+            self.provider.force_flush(
+                timeout_millis=self._crawler.settings.getint(
+                    "OTEL_STATS_COLLECTOR_FLUSH_TIMEOUT_MILLIS",
+                    DEFAULT_FLUSH_TIMEOUT_MILLIS,
+                )
+            )
         except Exception:
             logger.exception("Failed to flush the OpenTelemetry metrics")

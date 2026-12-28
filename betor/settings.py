@@ -1,5 +1,6 @@
 from typing import Optional
 
+from pydantic import computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -108,6 +109,29 @@ class InfluxDBStatsCollectorSettings(BaseSettings):
     token: Optional[str] = None
     measurement_name: str = "scrapy_stats"
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def enabled(self) -> bool:
+        return bool(self.host)
+
+
+class OtelStatsCollectorSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_prefix="otel_stats_collector_", extra="allow"
+    )
+
+    endpoint: Optional[str] = None
+    metrics_endpoint: Optional[str] = None
+    headers: Optional[str] = None
+    service_name: str = "betor-scrapy"
+    timeout: int = 30
+    flush_timeout_millis: int = 3000
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def enabled(self) -> bool:
+        return bool(self.endpoint or self.metrics_endpoint)
+
 
 class DownloadItemsCacheSettings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -116,15 +140,6 @@ class DownloadItemsCacheSettings(BaseSettings):
 
     cache_key: str = "admin:download_items:cache"
     ttl_seconds: int = 3600
-
-
-class OtelStatsCollectorSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="allow")
-
-    otel_exporter_otlp_endpoint: Optional[str] = None
-    otel_exporter_otlp_metrics_endpoint: Optional[str] = None
-    otel_exporter_otlp_headers: Optional[str] = None
-    otel_service_name: str = "betor-scrapy"
 
 
 flaresolverr_settings = FlareSolverrSettings()
