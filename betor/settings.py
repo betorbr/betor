@@ -28,6 +28,10 @@ class FlareSolverrSettings(BaseSettings):
     )
 
     base_url: Optional[str] = None
+    session_prefix: str = "flaresolverr-extension:"
+    redis_cf_clearance_key: str = "flaresolverr:cf_clearance:{domain}"
+    max_sessions: int = 3
+    session_create_timeout: int = 5
 
 
 class DatabaseMongoDBSettings(BaseSettings):

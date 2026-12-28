@@ -82,8 +82,10 @@ código: quando ele é `None`, a variável aparece vazia.
 | `BETOR_CELERY_BACKEND_URL` | `redis://localhost:6379/1` | backend de resultado do Celery |
 | `BETOR_CELERY_BROKER_URL` | `redis://localhost:6379/1` | broker das tasks do Celery |
 | `SCRAPYD_BASE_URL` | `http://localhost:6800` | URL base do Scrapyd, que executa os spiders |
-| `FLARESOLVERR_MAX_SESSIONS` | `3` | sessões simultâneas no FlareSolverr - lida pelo **scrapyd/spiders** (Scrapy), não pela API |
-| `FLARESOLVERR_SESSION_CREATE_TIMEOUT` | `5` | espera em segundos para criar uma sessão - lida pelo **scrapyd/spiders** (Scrapy), não pela API |
+| `FLARESOLVERR_SESSION_PREFIX` | `flaresolverr-extension:` | prefixo do nome das sessões criadas no FlareSolverr |
+| `FLARESOLVERR_REDIS_CF_CLEARANCE_KEY` | `flaresolverr:cf_clearance:{domain}` | chave do Redis onde o `cf_clearance` descoberto é guardado |
+| `FLARESOLVERR_MAX_SESSIONS` | `3` | sessões simultâneas no FlareSolverr |
+| `FLARESOLVERR_SESSION_CREATE_TIMEOUT` | `5` | espera em segundos para criar uma sessão no FlareSolverr - `FlareSolverrSettings`, repassada às settings do Scrapy |
 | `SEARCH_JOB_MONITOR_TTL` | `1800` | validade em segundos do monitor de jobs de busca |
 | `IT_MDB_API_URL` | `https://it-mdb-api.dgls.me` | URL base da it-mdb-api (determinação de IMDb/TMDB) |
 | `IT_MDB_API_TIMEOUT` | `30` | timeout HTTP em segundos da it-mdb-api |

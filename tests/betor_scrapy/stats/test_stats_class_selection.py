@@ -86,3 +86,22 @@ def test_service_name_has_a_default(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert settings.OTEL_STATS_COLLECTOR_SERVICE_NAME == "betor-scrapy"
     assert settings.OTEL_STATS_COLLECTOR_METRICS_ENDPOINT is None
+
+
+def test_flaresolverr_settings_reach_the_scrapy_settings() -> None:
+    assert (
+        betor_scrapy.settings.FLARESOLVERR_SESSION_PREFIX
+        == betor.settings.flaresolverr_settings.session_prefix
+    )
+    assert (
+        betor_scrapy.settings.FLARESOLVERR_REDIS_CF_CLEARANCE_KEY
+        == betor.settings.flaresolverr_settings.redis_cf_clearance_key
+    )
+    assert (
+        betor_scrapy.settings.FLARESOLVERR_MAX_SESSIONS
+        == betor.settings.flaresolverr_settings.max_sessions
+    )
+    assert (
+        betor_scrapy.settings.FLARESOLVERR_SESSION_CREATE_TIMEOUT
+        == betor.settings.flaresolverr_settings.session_create_timeout
+    )
