@@ -43,7 +43,7 @@ repositório: as variáveis de ambiente ficam no `.docker.env` e a stack sobe co
 | --- | --- | --- |
 | `docker-compose.yml` | `.docker.env` | nada - mínimo para rodar a API e o Scrapyd |
 | `docker-compose.otel.yml` | `.docker.otel.env` | `otel-collector` e `prometheus` |
-| `docker-compose.influxdb.yml` | `.docker.influx.env` | `influxdb` e `grafana` |
+| `docker-compose.influxdb.yml` | `.docker.influx.env` | `influxdb` e `influxdb3-explorer` |
 
 ```bash
 docker compose -f docker-compose.otel.yml --env-file .docker.otel.env up -d
@@ -63,7 +63,7 @@ arquivos.
 
 #### Opcionais:
 - **OpenTelemetry Collector e Prometheus**: Coleta das métricas do Scrapy, consultáveis na API do Prometheus (`docker-compose.otel.yml`).
-- **InfluxDB e Grafana**: Coleta e visualização das métricas do Scrapy (`docker-compose.influxdb.yml`).
+- **InfluxDB 3 e InfluxDB 3 Explorer**: Coleta e visualização das métricas do Scrapy, com o Explorer em `http://localhost:8888` (`docker-compose.influxdb.yml`).
 - **Mongo Express**: Interface web para gerenciamento do MongoDB.
 - **Nginx**: Servidor web estático para disponibilizar os `.torrent` legados (itens antigos, gravados antes da v2) e os dumps de itens baixados.
 
@@ -174,7 +174,8 @@ URL configurada em `OTEL_STATS_COLLECTOR_METRICS_ENDPOINT` (path incluso - o BeT
 valida `/v1/metrics`) e faz flush antes de fechar o spider. O `docker-compose.otel.yml` sobe o
 `otel-collector` (receptor OTLP/HTTP em `4318` e exporter Prometheus em `8889/metrics`) e o
 Prometheus (scrape de `otel-collector:8889` em `30s`, consulta em `http://localhost:9090`).
-No caminho InfluxDB tudo continua como antes, com o Grafana no `docker-compose.influxdb.yml`.
+No caminho InfluxDB tudo continua como antes, com o [InfluxDB 3 Explorer](https://docs.influxdata.com/influxdb3/explorer/)
+no `docker-compose.influxdb.yml` (`http://localhost:8888`, já apontando para o `influxdb` local).
 
 | Métrica | Tipo | Labels |
 | --- | --- | --- |

@@ -134,16 +134,21 @@ services:
       - --data-dir=/var/lib/influxdb3/data
       - --plugin-dir=/var/lib/influxdb3/plugins
 
-  grafana:
-    image: grafana/grafana:latest
-    ports:
-      - 3000:3000
-    volumes:
-      - grafana-data:/var/lib/grafana
+  influxdb3-explorer:
+    image: influxdata/influxdb3-ui:1.12.0
+    command: ["--mode=admin"]
+    depends_on:
+      influxdb:
+        condition: service_started
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=betor
+      - SESSION_SECRET_KEY=${SESSION_SECRET_KEY:-betor-influxdb3-explorer-dev-secret}
+    ports:
+      - 8888:8080
+    volumes:
+      - ./docker/influxdb3-explorer:/app-root/config:ro
+      - influxdb3-explorer-data:/db
 
 volumes:
-  grafana-data: {}
+  influxdb3-explorer-data: {}
   torrents: {}
   items-data: {}
