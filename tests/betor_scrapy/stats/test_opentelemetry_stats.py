@@ -208,6 +208,71 @@ def test_httpcache_and_item_stats_are_exported(exporters: Any) -> None:
     } == {name: points[0].value for name, points in exported.items()}
 
 
+def test_flaresolverr_session_counters_are_exported(exporters: Any) -> None:
+    collector = build_collector()
+    persist(
+        collector,
+        {
+            "flaresolverr/session_create/count": 3,
+            "flaresolverr/session_create/failed_count": 1,
+            "flaresolverr/session_create/timeout_count": 2,
+        },
+    )
+
+    exported = data_points(exporters.instances[0])
+
+    assert {
+        "scrapy_stats_flaresolverr_session_create_count": 3,
+        "scrapy_stats_flaresolverr_session_create_failed_count": 1,
+        "scrapy_stats_flaresolverr_session_create_timeout_count": 2,
+    } == {name: points[0].value for name, points in exported.items()}
+    assert all(
+        dict(points[0].attributes) == {"spider_name": "sem-torrent"}
+        for points in exported.values()
+    )
+
+
+def test_flaresolverr_session_gauges_are_exported(exporters: Any) -> None:
+    collector = build_collector()
+    persist(
+        collector,
+        {
+            "flaresolverr/session_available": 2,
+            "flaresolverr/session_create_time_seconds": 12.5,
+        },
+    )
+
+    exporter = exporters.instances[0]
+    available = only_point(exporter, "scrapy_stats_flaresolverr_session_available")
+    create_time = only_point(
+        exporter, "scrapy_stats_flaresolverr_session_create_time_seconds"
+    )
+
+    assert available.value == 2
+    assert create_time.value == 12.5
+    assert dict(create_time.attributes) == {"spider_name": "sem-torrent"}
+    units = {
+        metric.name: metric.unit
+        for metrics_data in exporter.exported
+        for resource_metrics in metrics_data.resource_metrics
+        for scope_metrics in resource_metrics.scope_metrics
+        for metric in scope_metrics.metrics
+    }
+    assert units["scrapy_stats_flaresolverr_session_available"] == "1"
+    assert units["scrapy_stats_flaresolverr_session_create_time_seconds"] == "s"
+
+
+def test_absent_flaresolverr_stat_does_not_produce_a_metric(
+    exporters: Any,
+) -> None:
+    collector = build_collector()
+    persist(collector, {"flaresolverr/session_available": 1})
+
+    exported = data_points(exporters.instances[0])
+
+    assert list(exported) == ["scrapy_stats_flaresolverr_session_available"]
+
+
 def test_absent_stat_does_not_produce_a_metric(exporters: Any) -> None:
     collector = build_collector()
     persist(collector, {"item_scraped_count": 1})

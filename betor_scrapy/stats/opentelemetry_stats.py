@@ -74,6 +74,32 @@ STAT_SPECS: Tuple[StatSpec, ...] = (
         f"{METRIC_PREFIX}_item_scraped_count",
         COUNTER,
     ),
+    StatSpec(
+        "flaresolverr/session_create/count",
+        f"{METRIC_PREFIX}_flaresolverr_session_create_count",
+        COUNTER,
+    ),
+    StatSpec(
+        "flaresolverr/session_create/failed_count",
+        f"{METRIC_PREFIX}_flaresolverr_session_create_failed_count",
+        COUNTER,
+    ),
+    StatSpec(
+        "flaresolverr/session_create/timeout_count",
+        f"{METRIC_PREFIX}_flaresolverr_session_create_timeout_count",
+        COUNTER,
+    ),
+    StatSpec(
+        "flaresolverr/session_available",
+        f"{METRIC_PREFIX}_flaresolverr_session_available",
+        GAUGE,
+    ),
+    StatSpec(
+        "flaresolverr/session_create_time_seconds",
+        f"{METRIC_PREFIX}_flaresolverr_session_create_time_seconds",
+        GAUGE,
+        unit="s",
+    ),
 )
 
 

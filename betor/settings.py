@@ -31,7 +31,10 @@ class FlareSolverrSettings(BaseSettings):
     session_prefix: str = "flaresolverr-extension:"
     redis_cf_clearance_key: str = "flaresolverr:cf_clearance:{domain}"
     max_sessions: int = 3
-    session_create_timeout: int = 5
+    session_create_timeout: int = 60
+    session_list_timeout: int = 15
+    session_create_attempts: int = 3
+    session_create_retry_delay: int = 2
 
 
 class DatabaseMongoDBSettings(BaseSettings):

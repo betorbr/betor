@@ -70,8 +70,14 @@ class CloudflareDownloaderMiddleware:
             except Exception as e:
                 spider.crawler.stats.inc_value("cf_downloader/failed_with_cf_clearance")
                 spider.logger.error("Failed to solve with CF clearance: %s", e)
+        available_sessions = flaresolverr.get_available_sessions()
+        if not available_sessions:
+            spider.logger.warning(
+                "Skip FlareSolverr, no session available for this spider!"
+            )
+            return None
         spider.crawler.stats.inc_value("cf_downloader/solves_with_flaresolverr")
-        session = random.choice(list(flaresolverr.get_available_sessions()))
+        session = random.choice(sorted(available_sessions))
         spider.logger.debug("selected session -> %s", session)
         return scrapy.http.Request(
             f"{flaresolverr_base_url}/v1",

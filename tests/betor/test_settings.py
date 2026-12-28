@@ -67,13 +67,31 @@ def test_flaresolverr_session_create_timeout_comes_from_the_env(
     assert settings.session_create_timeout == 7
 
 
-def test_flaresolverr_session_create_timeout_defaults_to_five(
+def test_flaresolverr_session_create_timeout_defaults_to_sixty(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.delenv("FLARESOLVERR_SESSION_CREATE_TIMEOUT", raising=False)
     monkeypatch.chdir(tmp_path)
 
-    assert FlareSolverrSettings().session_create_timeout == 5
+    assert FlareSolverrSettings().session_create_timeout == 60
+
+
+def test_flaresolverr_session_recovery_defaults(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for name in (
+        "FLARESOLVERR_SESSION_LIST_TIMEOUT",
+        "FLARESOLVERR_SESSION_CREATE_ATTEMPTS",
+        "FLARESOLVERR_SESSION_CREATE_RETRY_DELAY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    settings = FlareSolverrSettings()
+
+    assert settings.session_list_timeout == 15
+    assert settings.session_create_attempts == 3
+    assert settings.session_create_retry_delay == 2
 
 
 def test_flaresolverr_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

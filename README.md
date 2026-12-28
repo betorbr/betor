@@ -85,7 +85,10 @@ código: quando ele é `None`, a variável aparece vazia.
 | `FLARESOLVERR_SESSION_PREFIX` | `flaresolverr-extension:` | prefixo do nome das sessões criadas no FlareSolverr |
 | `FLARESOLVERR_REDIS_CF_CLEARANCE_KEY` | `flaresolverr:cf_clearance:{domain}` | chave do Redis onde o `cf_clearance` descoberto é guardado |
 | `FLARESOLVERR_MAX_SESSIONS` | `3` | sessões simultâneas no FlareSolverr |
-| `FLARESOLVERR_SESSION_CREATE_TIMEOUT` | `5` | espera em segundos para criar uma sessão no FlareSolverr - `FlareSolverrSettings`, repassada às settings do Scrapy |
+| `FLARESOLVERR_SESSION_CREATE_TIMEOUT` | `60` | espera em segundos do `sessions.create` - subir um browser no FlareSolverr passa fácil dos 5 s antigos |
+| `FLARESOLVERR_SESSION_LIST_TIMEOUT` | `15` | espera em segundos do `sessions.list`, também usado no `sessions.destroy` |
+| `FLARESOLVERR_SESSION_CREATE_ATTEMPTS` | `3` | tentativas de `sessions.create` antes de desistir da sessão |
+| `FLARESOLVERR_SESSION_CREATE_RETRY_DELAY` | `2` | espera base entre as tentativas, dobrando a cada uma (2 s, 4 s, 8 s) |
 | `SEARCH_JOB_MONITOR_TTL` | `1800` | validade em segundos do monitor de jobs de busca |
 | `IT_MDB_API_URL` | `https://it-mdb-api.dgls.me` | URL base da it-mdb-api (determinação de IMDb/TMDB) |
 | `IT_MDB_API_TIMEOUT` | `30` | timeout HTTP em segundos da it-mdb-api |
@@ -192,6 +195,11 @@ no `docker-compose.influxdb.yml` (`http://localhost:8888`, já apontando para o 
 | `scrapy_stats_httpcache_miss` | counter | `spider_name` |
 | `scrapy_stats_httpcache_store` | counter | `spider_name` |
 | `scrapy_stats_item_scraped_count` | counter | `spider_name` |
+| `scrapy_stats_flaresolverr_session_create_count` | counter | `spider_name` |
+| `scrapy_stats_flaresolverr_session_create_failed_count` | counter | `spider_name` |
+| `scrapy_stats_flaresolverr_session_create_timeout_count` | counter | `spider_name` |
+| `scrapy_stats_flaresolverr_session_available` | gauge | `spider_name` |
+| `scrapy_stats_flaresolverr_session_create_time_seconds` | gauge (`s`) | `spider_name` |
 
 Um contador vira sufixo `_total` no exporter Prometheus do coletor
 (`scrapy_stats_downloader_request_count_total`).

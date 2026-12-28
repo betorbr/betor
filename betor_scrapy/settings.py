@@ -31,6 +31,11 @@ FLARESOLVERR_SESSION_PREFIX = flaresolverr_settings.session_prefix
 FLARESOLVERR_REDIS_CF_CLEARANCE_KEY = flaresolverr_settings.redis_cf_clearance_key
 FLARESOLVERR_MAX_SESSIONS = flaresolverr_settings.max_sessions
 FLARESOLVERR_SESSION_CREATE_TIMEOUT = flaresolverr_settings.session_create_timeout
+FLARESOLVERR_SESSION_LIST_TIMEOUT = flaresolverr_settings.session_list_timeout
+FLARESOLVERR_SESSION_CREATE_ATTEMPTS = flaresolverr_settings.session_create_attempts
+FLARESOLVERR_SESSION_CREATE_RETRY_DELAY = (
+    flaresolverr_settings.session_create_retry_delay
+)
 ITEM_PIPELINES = {
     "betor_scrapy.pipelines.RawItemsPipeline": 300,
     "betor_scrapy.pipelines.JobMonitorResultsPipeline": 301,
