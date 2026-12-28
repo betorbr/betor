@@ -7,7 +7,6 @@ import betor.settings
 import betor_scrapy.settings
 
 ENV_VARS = (
-    "OTEL_STATS_COLLECTOR_ENDPOINT",
     "OTEL_STATS_COLLECTOR_METRICS_ENDPOINT",
     "OTEL_STATS_COLLECTOR_SERVICE_NAME",
     "OTEL_STATS_COLLECTOR_TIMEOUT",
@@ -38,18 +37,16 @@ def restore_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     "env, expected",
     [
         (
-            {"OTEL_STATS_COLLECTOR_ENDPOINT": "http://collector:4318"},
-            "betor_scrapy.stats.OpenTelemetryStatsCollector",
-        ),
-        (
             {
-                "OTEL_STATS_COLLECTOR_ENDPOINT": "http://collector:4318",
-                "INFLUXDB_STATS_COLLECTOR_HOST": "http://influxdb:8181",
+                "OTEL_STATS_COLLECTOR_METRICS_ENDPOINT": "http://collector:4318/v1/metrics"
             },
             "betor_scrapy.stats.OpenTelemetryStatsCollector",
         ),
         (
-            {"OTEL_STATS_COLLECTOR_METRICS_ENDPOINT": "http://metrics:4318"},
+            {
+                "OTEL_STATS_COLLECTOR_METRICS_ENDPOINT": "http://collector:4318/v1/metrics",
+                "INFLUXDB_STATS_COLLECTOR_HOST": "http://influxdb:8181",
+            },
             "betor_scrapy.stats.OpenTelemetryStatsCollector",
         ),
         (
@@ -72,13 +69,13 @@ def test_otel_settings_reach_the_scrapy_settings(
 ) -> None:
     settings = reload_with_env(
         monkeypatch,
-        OTEL_STATS_COLLECTOR_ENDPOINT="http://collector:4318",
-        OTEL_STATS_COLLECTOR_METRICS_ENDPOINT="http://metrics:4318",
+        OTEL_STATS_COLLECTOR_METRICS_ENDPOINT="http://metrics:4318/v1/metrics",
         OTEL_STATS_COLLECTOR_SERVICE_NAME="betor-scrapy",
     )
 
-    assert settings.OTEL_STATS_COLLECTOR_ENDPOINT == "http://collector:4318"
-    assert settings.OTEL_STATS_COLLECTOR_METRICS_ENDPOINT == "http://metrics:4318"
+    assert settings.OTEL_STATS_COLLECTOR_METRICS_ENDPOINT == (
+        "http://metrics:4318/v1/metrics"
+    )
     assert settings.OTEL_STATS_COLLECTOR_SERVICE_NAME == "betor-scrapy"
     assert settings.OTEL_STATS_COLLECTOR_TIMEOUT == 30
     assert settings.OTEL_STATS_COLLECTOR_FLUSH_TIMEOUT_MILLIS == 3000
@@ -88,4 +85,4 @@ def test_service_name_has_a_default(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = reload_with_env(monkeypatch)
 
     assert settings.OTEL_STATS_COLLECTOR_SERVICE_NAME == "betor-scrapy"
-    assert settings.OTEL_STATS_COLLECTOR_ENDPOINT is None
+    assert settings.OTEL_STATS_COLLECTOR_METRICS_ENDPOINT is None

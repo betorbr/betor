@@ -12,11 +12,6 @@ from scrapy.statscollectors import StatsCollector, StatsT
 logger = logging.getLogger(__name__)
 
 METRIC_PREFIX = "scrapy_stats"
-DEFAULT_SERVICE_NAME = "betor-scrapy"
-DEFAULT_METRICS_ENDPOINT = "http://localhost:4318"
-METRICS_PATH = "/v1/metrics"
-DEFAULT_TIMEOUT = 30
-DEFAULT_FLUSH_TIMEOUT_MILLIS = 3000
 EXPORT_INTERVAL_MILLIS = 60 * 1000
 ELAPSED_TIME_BUCKETS = (5, 15, 30, 60, 120, 300, 600, 1800, 3600)
 
@@ -82,15 +77,6 @@ STAT_SPECS: Tuple[StatSpec, ...] = (
 )
 
 
-def resolve_metrics_endpoint(
-    endpoint: Optional[str], metrics_endpoint: Optional[str]
-) -> str:
-    base_url = metrics_endpoint or endpoint or DEFAULT_METRICS_ENDPOINT
-    if base_url.rstrip("/").endswith(METRICS_PATH):
-        return base_url.rstrip("/")
-    return f"{base_url.rstrip('/')}{METRICS_PATH}"
-
-
 def is_numeric(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -100,25 +86,18 @@ class OpenTelemetryStatsCollector(StatsCollector):
         super().__init__(crawler)
         self.spider = None
         settings = self._crawler.settings
+        service_name = settings.get("OTEL_STATS_COLLECTOR_SERVICE_NAME")
         self.exporter = OTLPMetricExporter(
-            endpoint=resolve_metrics_endpoint(
-                settings.get("OTEL_STATS_COLLECTOR_ENDPOINT"),
-                settings.get("OTEL_STATS_COLLECTOR_METRICS_ENDPOINT"),
-            ),
+            endpoint=settings.get("OTEL_STATS_COLLECTOR_METRICS_ENDPOINT"),
             headers=settings.get("OTEL_STATS_COLLECTOR_HEADERS"),
-            timeout=settings.getint("OTEL_STATS_COLLECTOR_TIMEOUT", DEFAULT_TIMEOUT),
+            timeout=settings.getint("OTEL_STATS_COLLECTOR_TIMEOUT"),
         )
         self.reader = PeriodicExportingMetricReader(
             self.exporter, export_interval_millis=EXPORT_INTERVAL_MILLIS
         )
         self.provider = MeterProvider(
             metric_readers=[self.reader],
-            resource=Resource.create(
-                {
-                    SERVICE_NAME: settings.get("OTEL_STATS_COLLECTOR_SERVICE_NAME")
-                    or DEFAULT_SERVICE_NAME
-                }
-            ),
+            resource=Resource.create({SERVICE_NAME: service_name}),
         )
         self.meter: Meter = self.provider.get_meter("betor_scrapy")
         self._instruments: Dict[str, Any] = {}
@@ -192,8 +171,7 @@ class OpenTelemetryStatsCollector(StatsCollector):
         try:
             self.provider.force_flush(
                 timeout_millis=self._crawler.settings.getint(
-                    "OTEL_STATS_COLLECTOR_FLUSH_TIMEOUT_MILLIS",
-                    DEFAULT_FLUSH_TIMEOUT_MILLIS,
+                    "OTEL_STATS_COLLECTOR_FLUSH_TIMEOUT_MILLIS"
                 )
             )
         except Exception:

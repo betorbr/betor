@@ -104,8 +104,7 @@ código: quando ele é `None`, a variável aparece vazia.
 | `INFLUXDB_STATS_COLLECTOR_DATABASE` | `betor_stats` | database do InfluxDB |
 | `INFLUXDB_STATS_COLLECTOR_TOKEN` | vazio | token de escrita no InfluxDB |
 | `INFLUXDB_STATS_COLLECTOR_MEASUREMENT_NAME` | `scrapy_stats` | measurement das métricas do Scrapy |
-| `OTEL_STATS_COLLECTOR_ENDPOINT` | vazio | endpoint do receptor OTLP/HTTP (`http://otel-collector:4318` no compose `otel`); preenchido, ele liga o coletor OTel |
-| `OTEL_STATS_COLLECTOR_METRICS_ENDPOINT` | vazio | endpoint só de métricas, tem precedência sobre `OTEL_STATS_COLLECTOR_ENDPOINT` |
+| `OTEL_STATS_COLLECTOR_METRICS_ENDPOINT` | vazio | URL completa do receptor OTLP/HTTP, path incluso (`http://otel-collector:4318/v1/metrics` no compose `otel`); preenchida, ela liga o coletor OTel |
 | `OTEL_STATS_COLLECTOR_HEADERS` | vazio | headers do export, no formato `chave=valor,chave=valor` |
 | `OTEL_STATS_COLLECTOR_SERVICE_NAME` | `betor-scrapy` | `service.name` do resource das métricas |
 | `OTEL_STATS_COLLECTOR_TIMEOUT` | `30` | timeout em segundos de cada export |
@@ -165,13 +164,14 @@ resposta.
 ## Coleta de métricas
 
 O Scrapy exporta as métricas de cada raspagem por um coletor de stats escolhido em
-`betor_scrapy/settings.py`, na ordem: **OpenTelemetry** quando `OTEL_STATS_COLLECTOR_ENDPOINT` (ou
-`OTEL_STATS_COLLECTOR_METRICS_ENDPOINT`) está definido, **InfluxDB** quando
+`betor_scrapy/settings.py`, na ordem: **OpenTelemetry** quando
+`OTEL_STATS_COLLECTOR_METRICS_ENDPOINT` está definido, **InfluxDB** quando
 `INFLUXDB_STATS_COLLECTOR_HOST` está definido, e `MemoryStatsCollector` (nada é exportado) quando
 nenhum dos dois está. Cada arquivo de settings expõe um `enabled` calculado a partir disso.
 
-No caminho OTel o exporter é OTLP/HTTP: o coletor manda o snapshot do fim de cada raspagem para
-`<endpoint>/v1/metrics` e faz flush antes de fechar o spider. O `docker-compose.otel.yml` sobe o
+No caminho OTel o exporter é OTLP/HTTP: o coletor manda o snapshot do fim de cada raspagem para a
+URL configurada em `OTEL_STATS_COLLECTOR_METRICS_ENDPOINT` (path incluso - o BeTor não completa nem
+valida `/v1/metrics`) e faz flush antes de fechar o spider. O `docker-compose.otel.yml` sobe o
 `otel-collector` (receptor OTLP/HTTP em `4318` e exporter Prometheus em `8889/metrics`) e o
 Prometheus (scrape de `otel-collector:8889` em `30s`, consulta em `http://localhost:9090`).
 No caminho InfluxDB tudo continua como antes, com o Grafana no `docker-compose.influxdb.yml`.

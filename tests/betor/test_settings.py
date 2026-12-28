@@ -6,16 +6,15 @@ from betor.settings import (
 )
 
 
-def test_otel_enabled_is_computed_from_the_endpoints() -> None:
+def test_otel_enabled_is_computed_from_the_metrics_endpoint() -> None:
     empty = OtelStatsCollectorSettings()
-    only_endpoint = OtelStatsCollectorSettings(endpoint="http://collector:4318")
-    only_metrics_endpoint = OtelStatsCollectorSettings(
-        metrics_endpoint="http://metrics:4318"
+    with_endpoint = OtelStatsCollectorSettings(
+        metrics_endpoint="http://collector:4318/v1/metrics"
     )
 
+    assert empty.metrics_endpoint is None
     assert empty.enabled is False
-    assert only_endpoint.enabled is True
-    assert only_metrics_endpoint.enabled is True
+    assert with_endpoint.enabled is True
 
 
 def test_influx_enabled_is_computed_from_the_host() -> None:

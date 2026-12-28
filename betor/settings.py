@@ -138,7 +138,6 @@ class OtelStatsCollectorSettings(BaseSettings):
         env_file=".env", env_prefix="otel_stats_collector_", extra="allow"
     )
 
-    endpoint: Optional[str] = None
     metrics_endpoint: Optional[str] = None
     headers: OtelHeaders = None
     service_name: str = "betor-scrapy"
@@ -148,7 +147,7 @@ class OtelStatsCollectorSettings(BaseSettings):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def enabled(self) -> bool:
-        return bool(self.endpoint or self.metrics_endpoint)
+        return bool(self.metrics_endpoint)
 
 
 class DownloadItemsCacheSettings(BaseSettings):

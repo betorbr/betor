@@ -10,12 +10,11 @@ from opentelemetry.sdk.metrics.export import (
 )
 from scrapy.settings import Settings
 
+from betor.settings import OtelStatsCollectorSettings
 from betor_scrapy.stats import opentelemetry_stats
 from betor_scrapy.stats.opentelemetry_stats import (
-    DEFAULT_FLUSH_TIMEOUT_MILLIS,
     ELAPSED_TIME_BUCKETS,
     OpenTelemetryStatsCollector,
-    resolve_metrics_endpoint,
 )
 
 
@@ -63,9 +62,21 @@ def exporters(monkeypatch: pytest.MonkeyPatch):
     return FakeExporter
 
 
+def collector_settings(**overrides: Any) -> Dict[str, Any]:
+    settings = OtelStatsCollectorSettings()
+    return {
+        "OTEL_STATS_COLLECTOR_METRICS_ENDPOINT": settings.metrics_endpoint,
+        "OTEL_STATS_COLLECTOR_HEADERS": settings.headers,
+        "OTEL_STATS_COLLECTOR_SERVICE_NAME": settings.service_name,
+        "OTEL_STATS_COLLECTOR_TIMEOUT": settings.timeout,
+        "OTEL_STATS_COLLECTOR_FLUSH_TIMEOUT_MILLIS": settings.flush_timeout_millis,
+        **overrides,
+    }
+
+
 def build_collector(spider_name: Optional[str] = "sem-torrent", **settings: Any):
     crawler = SimpleNamespace(
-        settings=Settings({"STATS_DUMP": False, **settings}),
+        settings=Settings({"STATS_DUMP": False, **collector_settings(**settings)}),
         spider=SimpleNamespace(name=spider_name) if spider_name else None,
     )
     return OpenTelemetryStatsCollector(crawler)  # type: ignore[arg-type]
@@ -271,7 +282,7 @@ def test_close_spider_flushes_the_provider(
     collector.close_spider()
 
     exporter = exporters.instances[0]
-    assert flushes == [DEFAULT_FLUSH_TIMEOUT_MILLIS]
+    assert flushes == [OtelStatsCollectorSettings().flush_timeout_millis]
     assert only_point(exporter, "scrapy_stats_downloader_request_count").value == 3
 
 
@@ -333,8 +344,7 @@ def test_two_spiders_do_not_mix_values(exporters: Any) -> None:
 
 def test_metrics_endpoint_comes_from_the_collector_settings(exporters: Any) -> None:
     build_collector(
-        OTEL_STATS_COLLECTOR_ENDPOINT="http://collector:4318",
-        OTEL_STATS_COLLECTOR_METRICS_ENDPOINT="http://metrics:4318",
+        OTEL_STATS_COLLECTOR_METRICS_ENDPOINT="http://metrics:4318/v1/metrics",
         OTEL_STATS_COLLECTOR_HEADERS={
             "Authorization": "Bearer token",
             "X-Scope": "betor",
@@ -344,16 +354,4 @@ def test_metrics_endpoint_comes_from_the_collector_settings(exporters: Any) -> N
     exporter = exporters.instances[0]
     assert exporter.endpoint == "http://metrics:4318/v1/metrics"
     assert exporter.headers == {"Authorization": "Bearer token", "X-Scope": "betor"}
-    assert exporter.timeout == 30
-
-
-def test_resolve_metrics_endpoint() -> None:
-    cases = [
-        ("http://collector:4318", None, "http://collector:4318/v1/metrics"),
-        (None, "http://metrics:4318", "http://metrics:4318/v1/metrics"),
-        (None, None, "http://localhost:4318/v1/metrics"),
-        (None, "http://metrics:4318/v1/metrics", "http://metrics:4318/v1/metrics"),
-    ]
-
-    for endpoint, metrics_endpoint, expected in cases:
-        assert resolve_metrics_endpoint(endpoint, metrics_endpoint) == expected
+    assert exporter.timeout == OtelStatsCollectorSettings().timeout

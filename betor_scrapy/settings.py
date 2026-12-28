@@ -56,7 +56,6 @@ INFLUXDB_ORG = influx_db_stats_collector_settings.org
 INFLUXDB_DATABASE = influx_db_stats_collector_settings.database
 INFLUXDB_TOKEN = influx_db_stats_collector_settings.token
 INFLUXDB_MEASUREMENT_NAME = influx_db_stats_collector_settings.measurement_name
-OTEL_STATS_COLLECTOR_ENDPOINT = otel_stats_collector_settings.endpoint
 OTEL_STATS_COLLECTOR_METRICS_ENDPOINT = otel_stats_collector_settings.metrics_endpoint
 OTEL_STATS_COLLECTOR_HEADERS = otel_stats_collector_settings.headers
 OTEL_STATS_COLLECTOR_SERVICE_NAME = otel_stats_collector_settings.service_name
