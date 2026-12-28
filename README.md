@@ -35,11 +35,24 @@ A API do Betor foi desenvolvida utilizando FastAPI, e a documentação dos endpo
 
 ## Executando com Docker
 
-A stack completa está no [`docker-compose.yml`](docker-compose.yml) deste repositório: as
-variáveis de ambiente ficam no `.docker.env` e a stack sobe com `docker compose up -d`. As imagens
-oficiais do BeTor são publicadas no GitHub Container Registry (`ghcr.io/dougppaz/betor`).
+A stack base (sem monitoramento) está no [`docker-compose.yml`](docker-compose.yml) deste
+repositório: as variáveis de ambiente ficam no `.docker.env` e a stack sobe com
+`docker compose up -d`. As variantes com monitoramento trocam o arquivo e o env, sem editar o base:
+
+| Arquivo | Env | O que sobe além da stack base |
+| --- | --- | --- |
+| `docker-compose.yml` | `.docker.env` | nada - mínimo para rodar a API e o Scrapyd |
+| `docker-compose.otel.yml` | `.docker.otel.env` | `otel-collector`, `prometheus` e `grafana` |
+| `docker-compose.influxdb.yml` | `.docker.influx.env` | `influxdb` e `grafana` |
+
+```bash
+docker compose -f docker-compose.otel.yml --env-file .docker.otel.env up -d
+docker compose -f docker-compose.influxdb.yml --env-file .docker.influx.env up -d
+```
 
 Um único worker Celery atende todas as tarefas (fila `items`) - não é preciso subir um worker por fila.
+O `celery-flower` (porta `5555`) é o painel das tarefas Celery e sobe junto de qualquer um dos
+arquivos.
 
 ### Serviços Externos (Infraestrutura)
 
@@ -49,7 +62,8 @@ Um único worker Celery atende todas as tarefas (fila `items`) - não é preciso
 - **FlareSolverr**: Utilizado pelos scrapers para contornar proteções Cloudflare dos sites dos provedores.
 
 #### Opcionais:
-- **InfluxDB e Grafana**: Para coleta e visualização de métricas de monitoramento.
+- **OpenTelemetry Collector, Prometheus e Grafana**: Coleta e visualização das métricas do Scrapy (`docker-compose.otel.yml`).
+- **InfluxDB e Grafana**: Coleta e visualização das métricas do Scrapy (`docker-compose.influxdb.yml`).
 - **Mongo Express**: Interface web para gerenciamento do MongoDB.
 - **Nginx**: Servidor web estático para disponibilizar os `.torrent` legados (itens antigos, gravados antes da v2) e os dumps de itens baixados.
 
@@ -85,11 +99,15 @@ código: quando ele é `None`, a variável aparece vazia.
 | `DOWNLOAD_ITEMS_STORE_PUBLIC_DOWNLOAD_BASE_URL` | vazio | base pública que monta o `download_url` devolvido no dump |
 | `DOWNLOAD_ITEMS_CACHE_CACHE_KEY` | `admin:download_items:cache` | chave do Redis onde o dump é cacheado |
 | `DOWNLOAD_ITEMS_CACHE_TTL_SECONDS` | `3600` | validade em segundos do cache do dump |
-| `INFLUXDB_STATS_COLLECTOR_HOST` | vazio | host do InfluxDB para as métricas do Scrapy |
+| `INFLUXDB_STATS_COLLECTOR_HOST` | vazio | host do InfluxDB para as métricas do Scrapy - usado quando o OTel não está configurado |
 | `INFLUXDB_STATS_COLLECTOR_ORG` | vazio | organização do InfluxDB |
 | `INFLUXDB_STATS_COLLECTOR_DATABASE` | `betor_stats` | database do InfluxDB |
 | `INFLUXDB_STATS_COLLECTOR_TOKEN` | vazio | token de escrita no InfluxDB |
 | `INFLUXDB_STATS_COLLECTOR_MEASUREMENT_NAME` | `scrapy_stats` | measurement das métricas do Scrapy |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | vazio | endpoint do receptor OTLP/HTTP (`http://otel-collector:4318` no compose `otel`) - lida pelo exporter OTel, não pelas settings do BeTor |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | vazio | endpoint só de métricas, tem precedência sobre `OTEL_EXPORTER_OTLP_ENDPOINT` - lida pelo exporter OTel, não pelas settings do BeTor |
+| `OTEL_SERVICE_NAME` | `betor-scrapy` | `service.name` do resource das métricas - lida pelo exporter OTel, não pelas settings do BeTor |
+| `OTEL_EXPORTER_OTLP_HEADERS` | vazio | headers do export, no formato `chave=valor,chave=valor` - lida pelo exporter OTel, não pelas settings do BeTor |
 
 ### Dump de itens no S3
 
@@ -141,6 +159,37 @@ Com endpoint customizado as requisições saem em path-style -
 wildcard por bucket, e a `PUBLIC_DOWNLOAD_BASE_URL` replica esse mesmo caminho
 (`<endpoint>/<bucket>/<prefixo>`), já que é ela mais o nome do arquivo que vira o `download_url` da
 resposta.
+
+## Coleta de métricas
+
+O Scrapy exporta as métricas de cada raspagem por um coletor de stats escolhido em
+`betor_scrapy/settings.py`, na ordem: **OpenTelemetry** quando `OTEL_EXPORTER_OTLP_ENDPOINT` (ou
+`OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`) está definido, **InfluxDB** quando
+`INFLUXDB_STATS_COLLECTOR_HOST` está definido, e `MemoryStatsCollector` (nada é exportado) quando
+nenhum dos dois está.
+
+No caminho OTel o exporter é OTLP/HTTP: o coletor manda o snapshot do fim de cada raspagem para
+`<endpoint>/v1/metrics` e faz flush antes de fechar o spider. O `docker-compose.otel.yml` sobe o
+`otel-collector` (receptor OTLP/HTTP em `4318` e exporter Prometheus em `8889/metrics`), o
+Prometheus (scrape de `otel-collector:8889` em `30s`) e o Grafana com o datasource provisionado.
+No caminho InfluxDB tudo continua como antes.
+
+| Métrica | Tipo | Labels |
+| --- | --- | --- |
+| `scrapy_stats_downloader_request_count` | counter | `spider_name` |
+| `scrapy_stats_downloader_request_method_count` | counter | `spider_name`, `method` |
+| `scrapy_stats_downloader_response_count` | counter | `spider_name` |
+| `scrapy_stats_downloader_response_status_count` | counter | `spider_name`, `status` |
+| `scrapy_stats_elapsed_time_seconds` | histogram (`s`) | `spider_name` |
+| `scrapy_stats_finish_reason` | gauge (valor `1`) | `spider_name`, `finish_reason` |
+| `scrapy_stats_httpcache_firsthand` | counter | `spider_name` |
+| `scrapy_stats_httpcache_hit` | counter | `spider_name` |
+| `scrapy_stats_httpcache_miss` | counter | `spider_name` |
+| `scrapy_stats_httpcache_store` | counter | `spider_name` |
+| `scrapy_stats_item_scraped_count` | counter | `spider_name` |
+
+Um contador vira sufixo `_total` no exporter Prometheus do coletor
+(`scrapy_stats_downloader_request_count_total`).
 
 ## Integração com o torrent-stats
 
