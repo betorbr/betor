@@ -3,6 +3,7 @@ import random
 from typing import List, Optional, TypedDict, cast
 
 import scrapy
+import scrapy.crawler
 import scrapy.http
 import twisted.internet.error
 
@@ -26,13 +27,28 @@ class FlareSolverrSolution(TypedDict):
 
 
 class CloudflareDownloaderMiddleware:
+    def __init__(self, crawler: scrapy.crawler.Crawler) -> None:
+        self.crawler = crawler
+
+    @classmethod
+    def from_crawler(
+        cls, crawler: scrapy.crawler.Crawler
+    ) -> "CloudflareDownloaderMiddleware":
+        return cls(crawler)
+
+    @property
+    def spider(self) -> scrapy.Spider:
+        spider = self.crawler.spider
+        assert spider is not None, "Spider is not available"
+        return spider
+
     def solves_cloudflare(
         self,
-        spider: scrapy.Spider,
         request: scrapy.Request,
         response_flags: List[str] = [],
     ):
-        flaresolverr_base_url: Optional[str] = spider.crawler.settings.get(
+        spider = self.spider
+        flaresolverr_base_url: Optional[str] = self.crawler.settings.get(
             "FLARESOLVERR_BASE_URL"
         )
         if not flaresolverr_base_url:
@@ -42,7 +58,7 @@ class CloudflareDownloaderMiddleware:
             spider, "flaresolverr", None
         )
         assert flaresolverr, "Flaresolverr extension not initialized"
-        assert spider.crawler.stats, "Stats collector not available"
+        assert self.crawler.stats, "Stats collector not available"
         cf_clearance_domain = request.meta.get("cf_clearance_domain")
         if cf_clearance_domain and (
             requests_session := flaresolverr.get_cf_clearance_session(
@@ -55,7 +71,7 @@ class CloudflareDownloaderMiddleware:
                 if res.ok:
                     headers = res.headers
                     headers.pop("Content-Encoding", None)
-                    spider.crawler.stats.inc_value(
+                    self.crawler.stats.inc_value(
                         "cf_downloader/solved_with_cf_clearance"
                     )
                     return scrapy.http.HtmlResponse(
@@ -68,7 +84,7 @@ class CloudflareDownloaderMiddleware:
                         flags=["cf_clearance", *response_flags],
                     )
             except Exception as e:
-                spider.crawler.stats.inc_value("cf_downloader/failed_with_cf_clearance")
+                self.crawler.stats.inc_value("cf_downloader/failed_with_cf_clearance")
                 spider.logger.error("Failed to solve with CF clearance: %s", e)
         available_sessions = flaresolverr.get_available_sessions()
         if not available_sessions:
@@ -76,7 +92,7 @@ class CloudflareDownloaderMiddleware:
                 "Skip FlareSolverr, no session available for this spider!"
             )
             return None
-        spider.crawler.stats.inc_value("cf_downloader/solves_with_flaresolverr")
+        self.crawler.stats.inc_value("cf_downloader/solves_with_flaresolverr")
         session = random.choice(sorted(available_sessions))
         spider.logger.debug("selected session -> %s", session)
         return scrapy.http.Request(
@@ -107,7 +123,6 @@ class CloudflareDownloaderMiddleware:
         self,
         request: scrapy.http.Request,
         response: scrapy.http.Response,
-        spider: scrapy.Spider,
     ):
         if "flaresolverr" in request.flags:
             return response
@@ -116,16 +131,14 @@ class CloudflareDownloaderMiddleware:
             and response.xpath("//title/text()").get() == "Just a moment..."
         ):
             return response
-        spider.logger.info(
+        self.spider.logger.info(
             "Cloudflare detected. Using FlareSolverr on URL: %s", request.url
         )
-        if r := self.solves_cloudflare(spider, request, response_flags=response.flags):
+        if r := self.solves_cloudflare(request, response_flags=response.flags):
             return r
         return response
 
-    def process_exception(
-        self, request: scrapy.Request, exception: Exception, spider: scrapy.Spider
-    ):
+    def process_exception(self, request: scrapy.Request, exception: Exception):
         if isinstance(
             exception,
             (
@@ -133,20 +146,35 @@ class CloudflareDownloaderMiddleware:
                 twisted.internet.error.TCPTimedOutError,
             ),
         ):
-            spider.logger.info(
+            self.spider.logger.info(
                 "Trying solves with Cloudflare. Using FlareSolverr on URL: %s",
                 request.url,
             )
-            return self.solves_cloudflare(spider, request)
+            return self.solves_cloudflare(request)
 
 
 class CloudflareDownloaderResponseMiddleware:
+    def __init__(self, crawler: scrapy.crawler.Crawler) -> None:
+        self.crawler = crawler
+
+    @classmethod
+    def from_crawler(
+        cls, crawler: scrapy.crawler.Crawler
+    ) -> "CloudflareDownloaderResponseMiddleware":
+        return cls(crawler)
+
+    @property
+    def spider(self) -> scrapy.Spider:
+        spider = self.crawler.spider
+        assert spider is not None, "Spider is not available"
+        return spider
+
     def process_response(
         self,
         request: scrapy.http.Request,
         response: scrapy.http.Response,
-        spider: scrapy.Spider,
     ):
+        spider = self.spider
         spider.logger.debug("process_response request.meta -> %s", request.meta)
         if "flaresolverr" not in request.flags or "flaresolverr" in response.flags:
             return response
@@ -154,9 +182,9 @@ class CloudflareDownloaderResponseMiddleware:
             spider, "flaresolverr", None
         )
         assert flaresolverr, "Flaresolverr extension not initialized"
-        assert spider.crawler.stats, "Stats collector not available"
+        assert self.crawler.stats, "Stats collector not available"
         if response.status != 200:
-            spider.crawler.stats.inc_value("cf_downloader/failed_with_flaresolverr")
+            self.crawler.stats.inc_value("cf_downloader/failed_with_flaresolverr")
             return response
         data: dict = json.loads(response.body)
         data_solution = cast(Optional[FlareSolverrSolution], data.get("solution"))
@@ -172,7 +200,7 @@ class CloudflareDownloaderResponseMiddleware:
             )
         headers = data_solution["headers"]
         headers.pop("Content-Encoding", None)
-        spider.crawler.stats.inc_value("cf_downloader/solved_with_flaresolverr")
+        self.crawler.stats.inc_value("cf_downloader/solved_with_flaresolverr")
         return scrapy.http.HtmlResponse(
             url=data_solution["url"],
             status=data_solution["status"],

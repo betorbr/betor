@@ -7,20 +7,19 @@ import scrapy.signals
 
 
 class BetorScrapySpiderMiddleware:
+    def __init__(self, crawler: scrapy.crawler.Crawler) -> None:
+        self.crawler = crawler
+
     @classmethod
     def from_crawler(cls, crawler: scrapy.crawler.Crawler):
-        s = cls()
+        s = cls(crawler)
         crawler.signals.connect(s.spider_opened, signal=scrapy.signals.spider_opened)
         return s
 
-    def process_spider_input(
-        self, response: scrapy.http.Response, spider: scrapy.Spider
-    ):
+    def process_spider_input(self, response: scrapy.http.Response):
         return None
 
-    def process_spider_output(
-        self, response: scrapy.http.Response, result: Any, spider: scrapy.Spider
-    ):
+    def process_spider_output(self, response: scrapy.http.Response, result: Any):
         for i in result:
             yield i
 
@@ -28,7 +27,6 @@ class BetorScrapySpiderMiddleware:
         self,
         response: scrapy.http.Response,
         exception: Exception,
-        spider: scrapy.Spider,
     ):
         pass
 
