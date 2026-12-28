@@ -27,6 +27,7 @@ DOWNLOADER_MIDDLEWARES = {
 }
 CONCURRENT_REQUESTS = 2
 FLARESOLVERR_BASE_URL = flaresolverr_settings.base_url
+FLARESOLVERR_SESSION_CREATE_TIMEOUT = flaresolverr_settings.session_create_timeout
 ITEM_PIPELINES = {
     "betor_scrapy.pipelines.RawItemsPipeline": 300,
     "betor_scrapy.pipelines.JobMonitorResultsPipeline": 301,

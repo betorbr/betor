@@ -28,6 +28,7 @@ class FlareSolverrSettings(BaseSettings):
     )
 
     base_url: Optional[str] = None
+    session_create_timeout: int = 5
 
 
 class DatabaseMongoDBSettings(BaseSettings):

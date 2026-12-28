@@ -86,3 +86,10 @@ def test_service_name_has_a_default(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert settings.OTEL_STATS_COLLECTOR_SERVICE_NAME == "betor-scrapy"
     assert settings.OTEL_STATS_COLLECTOR_METRICS_ENDPOINT is None
+
+
+def test_flaresolverr_session_create_timeout_reaches_the_scrapy_settings() -> None:
+    assert (
+        betor_scrapy.settings.FLARESOLVERR_SESSION_CREATE_TIMEOUT
+        == betor.settings.flaresolverr_settings.session_create_timeout
+    )
