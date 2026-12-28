@@ -42,7 +42,7 @@ repositório: as variáveis de ambiente ficam no `.docker.env` e a stack sobe co
 | Arquivo | Env | O que sobe além da stack base |
 | --- | --- | --- |
 | `docker-compose.yml` | `.docker.env` | nada - mínimo para rodar a API e o Scrapyd |
-| `docker-compose.otel.yml` | `.docker.otel.env` | `otel-collector`, `prometheus` e `grafana` |
+| `docker-compose.otel.yml` | `.docker.otel.env` | `otel-collector` e `prometheus` |
 | `docker-compose.influxdb.yml` | `.docker.influx.env` | `influxdb` e `grafana` |
 
 ```bash
@@ -62,7 +62,7 @@ arquivos.
 - **FlareSolverr**: Utilizado pelos scrapers para contornar proteções Cloudflare dos sites dos provedores.
 
 #### Opcionais:
-- **OpenTelemetry Collector, Prometheus e Grafana**: Coleta e visualização das métricas do Scrapy (`docker-compose.otel.yml`).
+- **OpenTelemetry Collector e Prometheus**: Coleta das métricas do Scrapy, consultáveis na API do Prometheus (`docker-compose.otel.yml`).
 - **InfluxDB e Grafana**: Coleta e visualização das métricas do Scrapy (`docker-compose.influxdb.yml`).
 - **Mongo Express**: Interface web para gerenciamento do MongoDB.
 - **Nginx**: Servidor web estático para disponibilizar os `.torrent` legados (itens antigos, gravados antes da v2) e os dumps de itens baixados.
@@ -170,9 +170,9 @@ nenhum dos dois está.
 
 No caminho OTel o exporter é OTLP/HTTP: o coletor manda o snapshot do fim de cada raspagem para
 `<endpoint>/v1/metrics` e faz flush antes de fechar o spider. O `docker-compose.otel.yml` sobe o
-`otel-collector` (receptor OTLP/HTTP em `4318` e exporter Prometheus em `8889/metrics`), o
-Prometheus (scrape de `otel-collector:8889` em `30s`) e o Grafana com o datasource provisionado.
-No caminho InfluxDB tudo continua como antes.
+`otel-collector` (receptor OTLP/HTTP em `4318` e exporter Prometheus em `8889/metrics`) e o
+Prometheus (scrape de `otel-collector:8889` em `30s`, consulta em `http://localhost:9090`).
+No caminho InfluxDB tudo continua como antes, com o Grafana no `docker-compose.influxdb.yml`.
 
 | Métrica | Tipo | Labels |
 | --- | --- | --- |

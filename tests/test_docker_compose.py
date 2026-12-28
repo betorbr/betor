@@ -38,11 +38,7 @@ def test_base_compose_has_only_the_basic_services() -> None:
 def test_otel_compose_adds_the_otel_monitoring_services() -> None:
     compose = load_compose("docker-compose.otel.yml")
 
-    assert services(compose) == BASE_SERVICES | {
-        "otel-collector",
-        "prometheus",
-        "grafana",
-    }
+    assert services(compose) == BASE_SERVICES | {"otel-collector", "prometheus"}
 
 
 def test_influx_compose_adds_the_influx_monitoring_services() -> None:
@@ -150,18 +146,3 @@ def test_prometheus_scrapes_the_collector() -> None:
     ]
 
     assert targets == ["otel-collector:8889"]
-
-
-def test_grafana_provisions_the_prometheus_datasource() -> None:
-    compose = load_compose("docker-compose.otel.yml")
-    grafana = compose["services"]["grafana"]
-
-    assert (
-        "./docker/grafana/provisioning:/etc/grafana/provisioning:ro"
-        in grafana["volumes"]
-    )
-    datasource = yaml.safe_load(
-        (ROOT / "docker/grafana/provisioning/datasources/prometheus.yml").read_text()
-    )
-    assert datasource["datasources"][0]["url"] == "http://prometheus:9090"
-    assert datasource["datasources"][0]["type"] == "prometheus"
