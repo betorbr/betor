@@ -3,10 +3,13 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List
 from unittest import mock
 
+import fsspec
 import motor.motor_asyncio
 import pytest
 import redis
+import s3fs
 
+from betor.api.v1.items.schemas import ItemSchema
 from betor.services.admin_download_items_service import (
     AdminDownloadItemsService,
     DumpCache,
@@ -35,6 +38,11 @@ def admin_download_items_service(
         service = AdminDownloadItemsService(mongodb_client_mock, redis_client_mock)
         service.items_repository = mock.AsyncMock()
         return service
+
+
+def test_s3_protocol_resolves_to_s3fs():
+    """`s3://` resolves to the s3fs backend instead of raising ImportError."""
+    assert fsspec.get_filesystem_class("s3") is s3fs.S3FileSystem
 
 
 class TestAdminDownloadItemsServiceInit:
@@ -349,6 +357,51 @@ class TestStoreItems:
                     assert "downloads//" not in path
                     assert result.count("downloads/") == 1
 
+    def test_store_items_builds_s3_key(
+        self, admin_download_items_service: AdminDownloadItemsService
+    ):
+        """Test that an s3:// save_url becomes an s3 key with no extra slash."""
+        items: List[Dict[str, Any]] = [{"id": 1}]
+        test_uuid = "12345678-1234-5678-1234-567812345678"
+
+        with mock.patch(
+            "betor.services.admin_download_items_service.fsspec.open"
+        ) as fsspec_open_mock:
+            fsspec_open_mock.return_value.__enter__.return_value = mock.MagicMock()
+
+            with mock.patch(
+                "betor.services.admin_download_items_service.download_items_store_settings"
+            ) as store_settings_mock:
+                store_settings_mock.public_download_base_url = (
+                    "https://example.com/dumps"
+                )
+
+                with mock.patch(
+                    "betor.services.admin_download_items_service.uuid4",
+                    return_value=test_uuid,
+                ):
+                    store_settings_mock.save_url = "s3://betor-items/dumps"
+                    admin_download_items_service.store_items(items)
+
+                    call_args = fsspec_open_mock.call_args
+                    path = call_args.args[0]
+                    assert path.startswith("s3://betor-items/dumps/items_")
+                    assert path.endswith(f"_{test_uuid}.json")
+                    assert "dumps//items_" not in path
+                    assert call_args.args[1] == "w"
+                    assert call_args.kwargs == {}
+
+                    store_settings_mock.save_url = "s3://betor-items/dumps/"
+                    result = admin_download_items_service.store_items(items)
+
+                    path = fsspec_open_mock.call_args.args[0]
+                    assert path.startswith("s3://betor-items/dumps/items_")
+                    assert "dumps//items_" not in path
+                    assert path.endswith(f"_{test_uuid}.json")
+                    assert result == (
+                        f"https://example.com/dumps/" f"{path.split('/')[-1]}"
+                    )
+
 
 class TestGetOrCreateDump:
     """Test AdminDownloadItemsService.get_or_create_dump"""
@@ -395,6 +448,44 @@ class TestGetOrCreateDump:
 
                 assert result == cached_dump
                 admin_download_items_service.get_cache.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_cache_hit_does_not_touch_the_store(
+        self, admin_download_items_service: AdminDownloadItemsService
+    ):
+        """A cached dump is served without writing anything to the storage."""
+        cached_dump: DumpCache = DumpCache(
+            items_total=2,
+            dump_time_seconds=1.5,
+            download_url="https://example.com/dumps/items_20261226T120000Z_cached.json",
+            generated_at=datetime(2026, 12, 26, 12, 0, 0),
+        )
+
+        with (
+            mock.patch.object(
+                admin_download_items_service,
+                "get_cache",
+                return_value=cached_dump,
+            ),
+            mock.patch.object(
+                admin_download_items_service, "store_items"
+            ) as store_items_mock,
+            mock.patch(
+                "betor.services.admin_download_items_service.fsspec.open"
+            ) as fsspec_open_mock,
+            mock.patch(
+                "betor.services.admin_download_items_service.download_items_store_settings"
+            ) as store_settings_mock,
+        ):
+            store_settings_mock.enabled = True
+            store_settings_mock.save_url = "s3://betor-items/dumps"
+
+            result = await admin_download_items_service.get_or_create_dump()
+
+        assert result == cached_dump
+        store_items_mock.assert_not_called()
+        fsspec_open_mock.assert_not_called()
+        admin_download_items_service.items_repository.dump_all_items.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_get_or_create_dump_creates_dump_when_no_cache(
@@ -603,3 +694,68 @@ class TestGetOrCreateDump:
                                 cached_obj["download_url"]
                                 == "https://example.com/dump.json"
                             )
+
+
+async def dump_rows(
+    service: AdminDownloadItemsService, items: List[Any]
+) -> List[Dict[str, Any]]:
+    setattr(
+        service.items_repository,
+        "dump_all_items",
+        mock.AsyncMock(return_value=(0.1, items)),
+    )
+    with (
+        mock.patch.object(service, "get_cache", return_value=None),
+        mock.patch.object(service, "set_cache"),
+        mock.patch.object(
+            service, "store_items", return_value="https://example.com/dump.json"
+        ) as store_mock,
+        mock.patch(
+            "betor.services.admin_download_items_service.download_items_store_settings"
+        ) as store_settings_mock,
+    ):
+        store_settings_mock.enabled = True
+        await service.get_or_create_dump()
+    return store_mock.call_args.args[0]
+
+
+class TestDumpSchema:
+    @pytest.mark.asyncio
+    async def test_dump_rows_carry_new_fields_without_itorrent(
+        self,
+        admin_download_items_service: AdminDownloadItemsService,
+        item: Dict[str, Any],
+    ):
+        dump_item = {
+            **item,
+            "torrent_stats_download_url": (
+                "https://torrent-stats-s3.dgls.me/torrents/cb00.torrent"
+            ),
+            "torrent_stats_synced_at": datetime(2026, 12, 25, 20, 24, 25),
+        }
+
+        rows = await dump_rows(admin_download_items_service, [dump_item])
+
+        assert rows[0]["download_url"] == (
+            "https://torrent-stats-s3.dgls.me/torrents/cb00.torrent"
+        )
+        assert rows[0]["torrent_stats_synced_at"] == datetime(2026, 12, 25, 20, 24, 25)
+        assert "itorrent_uploaded_at" not in rows[0]
+
+    @pytest.mark.asyncio
+    async def test_full_torrent_path_survives_item_search_and_dump(
+        self,
+        admin_download_items_service: AdminDownloadItemsService,
+        item: Dict[str, Any],
+    ):
+        full_path = (
+            "Evil Dead Burn (2026) [720p] [YTS.GG - YTS.BZ]/"
+            "Evil.Dead.Burn.2026.720p.mp4"
+        )
+        dump_item = {**item, "torrent_files": [full_path]}
+
+        rows = await dump_rows(admin_download_items_service, [dump_item])
+        payload = ItemSchema.model_validate(dump_item).model_dump()
+
+        assert rows[0]["torrent_files"] == [full_path]
+        assert payload["torrent_files"] == [full_path]

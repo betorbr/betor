@@ -49,9 +49,14 @@ class TestUnlockBludvGateExtension:
         mock_post.return_value = mock_response
 
         spider = MagicMock()
+        spider.provider.base_url = "https://bludv4.com"
         magnet = ext.unlock_gate_url(
-            "https://bludvfilmes2.xyz/gate/go/4ec7175a6d672816?p=81366", spider
+            "https://bludv4.com/gate/go/4ec7175a6d672816?p=81366", spider
         )
 
         assert magnet == "magnet:?xt=urn:btih:cached"
         mock_post.assert_called_once()
+        callback_url = mock_post.call_args.kwargs["json"]["url"]
+        assert callback_url == (
+            "https://bludv4.com/gate/callback?token=testtoken123&ref=4ec7175a6d672816"
+        )

@@ -1,0 +1,146 @@
+services:
+  mongodb:
+    image: mongo:8
+    ports:
+      - 27017:27017
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: betor
+      MONGO_INITDB_ROOT_PASSWORD: betor
+    healthcheck:
+      test:
+        - CMD
+        - echo
+        - 'db.runCommand("ping").ok'
+        - "|"
+        - mongosh
+        - localhost:27017/test
+        - --quiet
+      interval: 5s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+
+  mongo-express:
+    image: mongo-express:1
+    ports:
+      - 8081:8081
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: betor
+      ME_CONFIG_MONGODB_ADMINPASSWORD: betor
+      ME_CONFIG_MONGODB_URL: mongodb://betor:betor@mongodb:27017/
+      ME_CONFIG_BASICAUTH: false
+
+  redis:
+    image: redis:8
+    ports:
+      - 6379:6379
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - --raw
+        - incr
+        - ping
+      interval: 5s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+
+  celery-worker:
+    image: dougppaz/betor
+    build:
+      context: .
+    command: ["celery", "-A", "betor.celery.app", "worker"]
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - .docker.otel.env
+
+  celery-flower:
+    image: dougppaz/betor
+    build:
+      context: .
+    command: ["celery", "-A", "betor.celery.app", "flower"]
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - .docker.otel.env
+    ports:
+      - 5555:5555
+
+  scrapyd:
+    image: dougppaz/betor
+    build:
+      context: .
+    command: ["scrapyd"]
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      flaresolverr:
+        condition: service_started
+    env_file:
+      - .docker.otel.env
+    ports:
+      - 6800:6800
+
+  betor-api:
+    image: dougppaz/betor
+    build:
+      context: .
+    command: ["fastapi", "run", "betor/api/app.py"]
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      scrapyd:
+        condition: service_started
+    env_file:
+      - .docker.otel.env
+    ports:
+      - 8000:8000
+    volumes:
+      - items-data:/items-data
+
+  nginx:
+    image: nginx:latest
+    ports:
+      - 8001:80
+    volumes:
+      - torrents:/usr/share/nginx/html/torrents
+      - items-data:/usr/share/nginx/html/items-data
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otelcol-contrib/config.yml"]
+    volumes:
+      - ./docker/otel/otel-collector.yml:/etc/otelcol-contrib/config.yml:ro
+    ports:
+      - 4318:4318
+      - 8889:8889
+
+  prometheus:
+    image: prom/prometheus:v3
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      otel-collector:
+        condition: service_started
+    ports:
+      - 9090:9090
+
+volumes:
+  prometheus-data: {}
+  torrents: {}
+  items-data: {}

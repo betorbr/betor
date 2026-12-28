@@ -11,7 +11,6 @@ from betor.celery.app import celery_app
 from betor.entities import BaseItem, Item, Job, RawItem
 from betor.exceptions import JobMonitorNotFound
 from betor.repositories import ItemsRepository, JobMonitorRepository, RawItemsRepository
-from betor.settings import store_torrent_file_settings
 
 from .determines_imdb_tmdb_ids_service import DeterminesIMDbTMDBIdsService
 
@@ -95,9 +94,10 @@ class ProcessRawItemService:
             torrent_files=None,
             torrent_size=None,
             download_path=None,
-            itorrent_uploaded_at=None,
             torrent_num_peers=None,
             torrent_num_seeds=None,
+            torrent_stats_download_url=None,
+            torrent_stats_synced_at=None,
             torrent_failure_history=[],
             torrent_failure_days=0,
             torrent_is_dying=False,
@@ -110,19 +110,7 @@ class ProcessRawItemService:
         if retrieve_item := await self.items_repository.get(
             item["provider_slug"], item["provider_url"], item["magnet_xt"]
         ):
-            if (
-                not retrieve_item["torrent_name"]
-                or not retrieve_item["torrent_files"]
-                or not retrieve_item["torrent_size"]
-                or (
-                    store_torrent_file_settings.enabled
-                    and not retrieve_item["download_path"]
-                )
-            ):
-                self.queue_update_item_torrent_info(
-                    retrieve_item, job_monitor_id=job_monitor_id
-                )
-            self.queue_update_item_torrent_trackers_info(
+            self.queue_sync_item_torrent_info(
                 retrieve_item, job_monitor_id=job_monitor_id
             )
             self.queue_update_item_languages_info(retrieve_item)
@@ -136,12 +124,12 @@ class ProcessRawItemService:
     def queue_update_item_episodes_info(self, item: Item):
         celery_app.signature("update_item_episodes_info").delay(item_id=item["id"])
 
-    def queue_update_item_torrent_info(
+    def queue_sync_item_torrent_info(
         self, item: Item, job_monitor_id: Optional[str] = None
     ) -> str:
         job_index = str(uuid4())
         result: celery.result.AsyncResult = celery_app.signature(
-            "update_item_torrent_info"
+            "sync_item_torrent_info"
         ).delay(item["magnet_uri"], job_monitor_id=job_monitor_id, job_index=job_index)
         if not job_monitor_id:
             return job_index
@@ -150,30 +138,7 @@ class ProcessRawItemService:
                 job_monitor_id,
                 Job(
                     type="celery-task",
-                    name="update_item_torrent_info",
-                    id=result.id,
-                ),
-                job_index=job_index,
-            )
-        except JobMonitorNotFound:
-            pass
-        return job_index
-
-    def queue_update_item_torrent_trackers_info(
-        self, item: Item, job_monitor_id: Optional[str] = None
-    ) -> str:
-        job_index = str(uuid4())
-        result: celery.result.AsyncResult = celery_app.signature(
-            "update_item_torrent_trackers_info"
-        ).delay(item["magnet_uri"], job_monitor_id=job_monitor_id, job_index=job_index)
-        if not job_monitor_id:
-            return job_index
-        try:
-            self.job_monitor_repository.add_job(
-                job_monitor_id,
-                Job(
-                    type="celery-task",
-                    name="update_item_torrent_trackers_info",
+                    name="sync_item_torrent_info",
                     id=result.id,
                 ),
                 job_index=job_index,

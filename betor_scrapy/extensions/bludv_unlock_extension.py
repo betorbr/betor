@@ -117,8 +117,13 @@ class UnlockBludvGateExtension:
         path_parts = parsed_gate.path.split("/")
         ref = path_parts[-1] if path_parts else ""
 
-        if self.cached_token and ref:
-            callback_url = f"https://bludvfilmes2.xyz/gate/callback?token={self.cached_token}&ref={ref}"
+        provider = getattr(spider, "provider", None)
+        provider_base_url = getattr(provider, "base_url", None)
+        if self.cached_token and ref and provider_base_url:
+            callback_url = (
+                f"{provider_base_url.rstrip('/')}"
+                f"/gate/callback?token={self.cached_token}&ref={ref}"
+            )
             try:
                 solution = self._flaresolverr_get(callback_url)
                 html = solution.get("response", "")

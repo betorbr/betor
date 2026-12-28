@@ -8,7 +8,7 @@ from betor.entities import Item, LanguagesInfo, RawItem
 from betor.exceptions import ItemNotFound, RawItemNotFound
 from betor.repositories import ItemsRepository, RawItemsRepository
 
-SPLIT_TOKEN_REGEX = r"[.\-_\[\] ]"
+SPLIT_TOKEN_REGEX = r"[/.\-_\[\] ]"
 
 
 class UpdateItemLanguagesInfoService:

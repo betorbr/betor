@@ -11,13 +11,11 @@ celery_app = Celery(
 )
 celery_app.conf.task_queues = [
     Queue("items"),
-    Queue("torrents"),
 ]
 celery_app.conf.task_routes = {
     "process_raw_item": {"queue": "items"},
     "update_item_languages_info": {"queue": "items"},
     "update_item_episodes_info": {"queue": "items"},
-    "update_item_torrent_info": {"queue": "torrents"},
-    "update_item_torrent_trackers_info": {"queue": "torrents"},
+    "sync_item_torrent_info": {"queue": "items"},
     "admin_bulk_update_item": {"queue": "items"},
 }

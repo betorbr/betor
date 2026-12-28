@@ -2,7 +2,7 @@ from .provider import Provider
 
 starck_filmes = Provider(
     "starck-filmes",
-    "https://starckfilmes-v35.com",
+    "https://starckfilmes-v37.com",
     "{base_url}/page/{page}/",
     "{base_url}/?s={qs}",
     "{base_url}/page/{page}/?s={qs}",
@@ -28,5 +28,6 @@ starck_filmes = Provider(
         "starckfilmes-v28.com",
         "starckfilmes-v29.com",
         "starckfilmes-v31.com",
+        "starckfilmes-v35.com",
     ],
 )

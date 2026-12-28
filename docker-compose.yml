@@ -49,67 +49,19 @@ services:
       retries: 5
       start_period: 10s
 
-  influxdb:
-    image: influxdb:3-core
-    ports:
-      - 8181:8181
-    command:
-      - influxdb3
-      - serve
-      - --node-id=node0
-      - --object-store=file
-      - --data-dir=/var/lib/influxdb3/data
-      - --plugin-dir=/var/lib/influxdb3/plugins
-
-  grafana:
-    image: grafana/grafana:latest
-    ports:
-      - 3000:3000
-    volumes:
-      - grafana-data:/var/lib/grafana
-    environment:
-      - GF_SECURITY_ADMIN_PASSWORD=betor
-
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:latest
 
-  celery-worker-items:
+  celery-worker:
     image: dougppaz/betor
     build:
       context: .
-    command: ["celery", "-A", "betor.celery.app", "worker", "-Q", "items"]
+    command: ["celery", "-A", "betor.celery.app", "worker"]
     depends_on:
       redis:
         condition: service_healthy
     env_file:
       - .docker.env
-
-
-  celery-worker-api-requests:
-    image: dougppaz/betor
-    build:
-      context: .
-    command: ["celery", "-A", "betor.celery.app", "worker", "-Q", "api-requests"]
-    depends_on:
-      redis:
-        condition: service_healthy
-    env_file:
-      - .docker.env
-
-  celery-worker-torrents:
-    image: dougppaz/betor
-    build:
-      context: .
-    command: ["celery", "-A", "betor.celery.app", "worker", "-Q", "torrents"]
-    depends_on:
-      redis:
-        condition: service_healthy
-    env_file:
-      - .docker.env
-    ports:
-      - 6881:6881
-    volumes:
-      - torrents:/torrents
 
   celery-flower:
     image: dougppaz/betor
@@ -135,8 +87,6 @@ services:
       redis:
         condition: service_healthy
       flaresolverr:
-        condition: service_started
-      influxdb:
         condition: service_started
     env_file:
       - .docker.env
@@ -171,6 +121,5 @@ services:
       - items-data:/usr/share/nginx/html/items-data
 
 volumes:
-  grafana-data: {}
   torrents: {}
   items-data: {}

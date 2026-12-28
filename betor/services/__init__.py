@@ -25,17 +25,18 @@ from .list_raw_items_service import ListRawItemsService
 from .process_raw_item_service import ProcessRawItemService
 from .scrape_service import ScrapeReturn, ScrapeService
 from .search_service import SearchService
+from .sync_item_torrent_info_service import (
+    SyncItemTorrentInfoService,
+    TorrentSyncResult,
+)
 from .update_item_episodes_info_service import UpdateItemEpisodesInfoService
 from .update_item_languages_info_service import UpdateItemLanguagesInfoService
-from .update_item_torrent_info_service import UpdateItemTorrentInfoService
-from .update_item_torrent_trackers_info_service import (
-    UpdateItemTorrentTrackersInfoService,
-)
 
 __all__ = [
     "DeterminesIMDbTMDBIdsService",
     "ProcessRawItemService",
-    "UpdateItemTorrentInfoService",
+    "SyncItemTorrentInfoService",
+    "TorrentSyncResult",
     "InsertOrUpdateRawItemService",
     "ListItemsService",
     "ScrapeService",
@@ -52,7 +53,6 @@ __all__ = [
     "AdminNormalizeItemsTMDBIdResult",
     "AdminDeterminesIMDBTMDBIdService",
     "AdminDeterminesIMDBTMDBIdResult",
-    "UpdateItemTorrentTrackersInfoService",
     "AdminMapsProviderURLIMDBService",
     "AdminMapsProviderURLIMDBResult",
     "GetItemService",

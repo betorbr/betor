@@ -68,7 +68,11 @@ class TestDeterminesEpisodes:
                     torrent_name=None,
                     torrent_files=None,
                     torrent_size=None,
+                    torrent_num_peers=None,
+                    torrent_num_seeds=None,
+                    torrent_stats_download_url=None,
                     download_path=None,
+                    torrent_stats_synced_at=None,
                 ),
                 [],
             ),
@@ -77,7 +81,11 @@ class TestDeterminesEpisodes:
                     torrent_name=None,
                     torrent_files=["the.bear.s01e01.mkv"],
                     torrent_size=None,
+                    torrent_num_peers=None,
+                    torrent_num_seeds=None,
+                    torrent_stats_download_url=None,
                     download_path=None,
+                    torrent_stats_synced_at=None,
                 ),
                 [Episode(season=1, episode=1)],
             ),
@@ -89,7 +97,11 @@ class TestDeterminesEpisodes:
                         "Foundation.S03E06.1080p.WEB-DL.DUAL.5.1.mkv",
                     ],
                     torrent_size=None,
+                    torrent_num_peers=None,
+                    torrent_num_seeds=None,
+                    torrent_stats_download_url=None,
                     download_path=None,
+                    torrent_stats_synced_at=None,
                 ),
                 [Episode(season=3, episode=7), Episode(season=3, episode=6)],
             ),
@@ -100,7 +112,11 @@ class TestDeterminesEpisodes:
                         "Youth S01E01-02 WEB-DL 1080p x264 DUAL 5.1.mkv",
                     ],
                     torrent_size=None,
+                    torrent_num_peers=None,
+                    torrent_num_seeds=None,
+                    torrent_stats_download_url=None,
                     download_path=None,
+                    torrent_stats_synced_at=None,
                 ),
                 [Episode(season=1, episode=1), Episode(season=1, episode=2)],
             ),
@@ -111,13 +127,93 @@ class TestDeterminesEpisodes:
                         "Avatar - Os Sete Refúgios S01E04-05-06 WEB-DL 1080p x264 DUAL 5.1.mkv",
                     ],
                     torrent_size=None,
+                    torrent_num_peers=None,
+                    torrent_num_seeds=None,
+                    torrent_stats_download_url=None,
                     download_path=None,
+                    torrent_stats_synced_at=None,
                 ),
                 [
                     Episode(season=1, episode=4),
                     Episode(season=1, episode=5),
                     Episode(season=1, episode=6),
                 ],
+            ),
+            (
+                # Regressão: o nome do diretório repete o range de episódios em
+                # todos os arquivos (inclusive nos sidecars .url), então o mesmo
+                # episódio era devolvido uma vez por arquivo.
+                TorrentInfo(
+                    torrent_name="The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1",
+                    torrent_files=[
+                        "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1/The.Institute.S01E01.1080p.WEB-DL.DUAL.5.1.mkv",
+                        "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1/Comando.LA.url",
+                        "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1/BAIXAR OUTRAS SERIES.url",
+                        "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1/The.Institute.S01E02.1080p.WEB-DL.DUAL.5.1.mkv",
+                        "The.Institute.S01E01-02.1080p.WEB-DL.DUAL.5.1/TorrentDosFilmes.SE.url",
+                    ],
+                    torrent_size=None,
+                    torrent_num_peers=None,
+                    torrent_num_seeds=None,
+                    torrent_stats_download_url=None,
+                    download_path=None,
+                    torrent_stats_synced_at=None,
+                ),
+                [Episode(season=1, episode=1), Episode(season=1, episode=2)],
+            ),
+            (
+                # Mesmo episódio em arquivos diferentes: devolve uma única vez.
+                TorrentInfo(
+                    torrent_name=None,
+                    torrent_files=[
+                        "season 1/Show.S01E01.mkv",
+                        "season 1/Show.S01E01.1080p.mkv",
+                        "season 1/Show.S01E01.720p.mkv",
+                    ],
+                    torrent_size=None,
+                    torrent_num_peers=None,
+                    torrent_num_seeds=None,
+                    torrent_stats_download_url=None,
+                    download_path=None,
+                    torrent_stats_synced_at=None,
+                ),
+                [Episode(season=1, episode=1)],
+            ),
+            (
+                # O mesmo número de episódio em temporadas diferentes não é
+                # duplicata.
+                TorrentInfo(
+                    torrent_name=None,
+                    torrent_files=[
+                        "Show.S01E01.mkv",
+                        "Show.S02E01.mkv",
+                    ],
+                    torrent_size=None,
+                    torrent_num_peers=None,
+                    torrent_num_seeds=None,
+                    torrent_stats_download_url=None,
+                    download_path=None,
+                    torrent_stats_synced_at=None,
+                ),
+                [Episode(season=1, episode=1), Episode(season=2, episode=1)],
+            ),
+            (
+                # A ordem de primeira aparição é preservada.
+                TorrentInfo(
+                    torrent_name=None,
+                    torrent_files=[
+                        "Show.S01E02.mkv",
+                        "Show.S01E01.mkv",
+                        "Show.S01E02.mkv",
+                    ],
+                    torrent_size=None,
+                    torrent_num_peers=None,
+                    torrent_num_seeds=None,
+                    torrent_stats_download_url=None,
+                    download_path=None,
+                    torrent_stats_synced_at=None,
+                ),
+                [Episode(season=1, episode=2), Episode(season=1, episode=1)],
             ),
         ],
     )
@@ -131,6 +227,22 @@ class TestDeterminesEpisodes:
             update_item_episodes_info_service.determines_episodes(torrent_info)
             == expected
         )
+
+
+class TestDeterminesEpisodesFromFile:
+    def test_yields_every_episode_of_the_file_path(
+        self,
+        update_item_episodes_info_service: UpdateItemEpisodesInfoService,
+    ):
+        assert list(
+            update_item_episodes_info_service.determines_episodes_from_file(
+                "The.Institute.S01E01-02.1080p.Web-DL/The.Institute.S01E01.1080p.mkv"
+            )
+        ) == [
+            Episode(season=1, episode=1),
+            Episode(season=1, episode=2),
+            Episode(season=1, episode=1),
+        ]
 
 
 class TestDeterminesSeasons:

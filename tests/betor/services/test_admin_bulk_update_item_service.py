@@ -1,9 +1,12 @@
+import asyncio
 from unittest import mock
 
 import motor.motor_asyncio
 import pytest
 
+from betor.celery import tasks
 from betor.entities import Item
+from betor.services import BulkUpdateItemsService
 from betor.services.admin_bulk_update_item_service import AdminBulkUpdateItemService
 
 
@@ -27,111 +30,130 @@ class TestAdminBulkUpdateItemServiceProcess:
     """Test AdminBulkUpdateItemService.process"""
 
     @pytest.mark.asyncio
-    async def test_process_raises_error_when_item_not_found(
+    async def test_unknown_item_raises_and_queues_nothing(
         self, admin_bulk_update_item_service: AdminBulkUpdateItemService
     ):
-        """Test process raises ValueError when item doesn't exist."""
         admin_bulk_update_item_service.items_repository.get_by_id.return_value = None
         item_id = "507f1f77bcf86cd799439011"
 
-        with pytest.raises(ValueError, match="Item not found"):
+        with (
+            mock.patch(
+                "betor.services.admin_bulk_update_item_service.celery_app.signature"
+            ) as signature_mock,
+            pytest.raises(ValueError, match="Item not found"),
+        ):
             await admin_bulk_update_item_service.process(item_id)
 
-        admin_bulk_update_item_service.items_repository.get_by_id.assert_called_once_with(
-            item_id
-        )
+        signature_mock.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_process_raises_error_when_magnet_uri_missing(
+    async def test_missing_magnet_uri_raises_and_queues_nothing(
         self, admin_bulk_update_item_service: AdminBulkUpdateItemService, item: Item
     ):
-        """Test process raises ValueError when item has no magnet_uri."""
         item_without_magnet = {**item, "magnet_uri": None}
         admin_bulk_update_item_service.items_repository.get_by_id.return_value = (
             item_without_magnet
         )
         item_id = "507f1f77bcf86cd799439011"
 
-        with pytest.raises(ValueError, match="Item has no magnet_uri"):
+        with (
+            mock.patch(
+                "betor.services.admin_bulk_update_item_service.celery_app.signature"
+            ) as signature_mock,
+            pytest.raises(ValueError, match="Item has no magnet_uri"),
+        ):
             await admin_bulk_update_item_service.process(item_id)
 
+        signature_mock.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "item",
+        [
+            {"download_path": "some.torrent"},
+            {"download_path": None},
+        ],
+        indirect=["item"],
+    )
     @pytest.mark.asyncio
-    async def test_process_queues_both_tasks_when_download_path_is_none(
-        self, admin_bulk_update_item_service: AdminBulkUpdateItemService, item: Item
+    async def test_always_queues_one_sync_without_old_tasks(
+        self,
+        admin_bulk_update_item_service: AdminBulkUpdateItemService,
+        item: Item,
     ):
-        """Test process queues both torrent and tracker tasks when download_path is None."""
-        magnet_uri = item["magnet_uri"]
-        item_with_no_download_path = {**item, "download_path": None}
-        admin_bulk_update_item_service.items_repository.get_by_id.return_value = (
-            item_with_no_download_path
-        )
-        item_id = str(item["id"])
+        admin_bulk_update_item_service.items_repository.get_by_id.return_value = item
+        item_id = "507f1f77bcf86cd799439011"
 
         with mock.patch(
-            "betor.services.admin_bulk_update_item_service.celery_app"
-        ) as celery_mock:
-            celery_mock.signature.return_value.delay.return_value.id = "task-uuid-1"
-
+            "betor.services.admin_bulk_update_item_service.celery_app.signature"
+        ) as signature_mock:
+            signature_mock.return_value.delay.return_value.id = "sync-task-id"
             result = await admin_bulk_update_item_service.process(item_id)
 
-        assert result["item_id"] == item_id
-        assert result["magnet_uri"] == magnet_uri
-        assert len(result["queued_tasks"]) == 2
-        assert result["queued_tasks"][0]["task"] == "update_item_torrent_info"
-        assert result["queued_tasks"][1]["task"] == "update_item_torrent_trackers_info"
-        assert all("task_id" in task for task in result["queued_tasks"])
+        assert result["queued_tasks"] == [
+            {"task": "sync_item_torrent_info", "task_id": "sync-task-id"}
+        ]
+        signature_mock.assert_called_once_with("sync_item_torrent_info")
+        called_names = [call.args[0] for call in signature_mock.call_args_list]
+        assert "update_item_torrent_info" not in called_names
+        assert "update_item_torrent_trackers_info" not in called_names
 
-    @pytest.mark.asyncio
-    async def test_process_queues_only_tracker_task_when_download_path_exists(
-        self, admin_bulk_update_item_service: AdminBulkUpdateItemService, item: Item
-    ):
-        """Test process queues only tracker task when download_path exists."""
-        magnet_uri = item["magnet_uri"]
-        item_with_download_path = {**item, "download_path": "/some/path"}
-        admin_bulk_update_item_service.items_repository.get_by_id.return_value = (
-            item_with_download_path
-        )
-        item_id = str(item["id"])
 
+class TestBulkUpdateDispatchesSync:
+    def test_bulk_endpoint_dispatches_sync_per_item(self):
+        mongodb_client = mock.MagicMock(spec=motor.motor_asyncio.AsyncIOMotorClient)
+        bulk_update_items_service = BulkUpdateItemsService(mongodb_client)
+        items = [
+            {"_id": "507f1f77bcf86cd799439011", "magnet_uri": "magnet:?xt=urn:btih:a"},
+            {"_id": "507f1f77bcf86cd799439012", "magnet_uri": "magnet:?xt=urn:btih:b"},
+        ]
+        cursor = mock.MagicMock()
+        cursor.__aiter__.return_value = iter(items)
+        collection = mock.MagicMock()
+        collection.find.return_value.sort.return_value.limit.return_value = cursor
+        collection.count_documents = mock.AsyncMock(side_effect=[0, 2])
+        bulk_update_items_service.items_repository = mock.MagicMock()
+        bulk_update_items_service.items_repository.collection = collection
         with mock.patch(
-            "betor.services.admin_bulk_update_item_service.celery_app"
-        ) as celery_mock:
-            celery_mock.signature.return_value.delay.return_value.id = "task-uuid-2"
+            "betor.services.bulk_update_items_service.celery_app.signature"
+        ) as dispatch_mock:
+            dispatch_mock.return_value.delay.return_value.id = "admin-task-id"
+            response = asyncio.run(
+                bulk_update_items_service.dispatch_maintenance_tasks(
+                    limit=2, exclude_updated_within_days=0
+                )
+            )
 
-            result = await admin_bulk_update_item_service.process(item_id)
+        assert response.processed_count == 2
 
-        assert result["item_id"] == item_id
-        assert result["magnet_uri"] == magnet_uri
-        assert len(result["queued_tasks"]) == 1
-        assert result["queued_tasks"][0]["task"] == "update_item_torrent_trackers_info"
+        with (
+            mock.patch.object(
+                tasks, "get_mongodb_client", return_value=mock.MagicMock()
+            ),
+            mock.patch(
+                "betor.services.admin_bulk_update_item_service.celery_app.signature"
+            ) as signature_mock,
+        ):
+            admin_service = AdminBulkUpdateItemService(mock.MagicMock())
+            admin_service.items_repository = mock.AsyncMock()
+            admin_service.items_repository.get_by_id = mock.AsyncMock(
+                side_effect=lambda item_id: next(
+                    {**item, "id": item_id}
+                    for item in items
+                    if str(item["_id"]) == item_id
+                )
+            )
+            with mock.patch(
+                "betor.services.admin_bulk_update_item_service.AdminBulkUpdateItemService",
+                return_value=admin_service,
+            ):
+                for updated_item in response.updated_items:
+                    tasks._admin_bulk_update_item(updated_item.item_id)
 
-    @pytest.mark.asyncio
-    async def test_process_uses_celery_signature_correctly(
-        self, admin_bulk_update_item_service: AdminBulkUpdateItemService, item: Item
-    ):
-        """Test process calls celery_app.signature with correct task names."""
-        item_with_no_download = {**item, "download_path": None}
-        admin_bulk_update_item_service.items_repository.get_by_id.return_value = (
-            item_with_no_download
-        )
-        item_id = str(item["id"])
-        magnet_uri = item["magnet_uri"]
-
-        with mock.patch(
-            "betor.services.admin_bulk_update_item_service.celery_app"
-        ) as celery_mock:
-            mock_signature = mock.MagicMock()
-            celery_mock.signature.return_value = mock_signature
-            mock_signature.delay.return_value.id = "task-id"
-
-            await admin_bulk_update_item_service.process(item_id)
-
-            # Verify signature was called with correct task names
-            calls = celery_mock.signature.call_args_list
-            assert len(calls) == 2
-            assert calls[0][0][0] == "update_item_torrent_info"
-            assert calls[1][0][0] == "update_item_torrent_trackers_info"
-
-            # Verify delay was called with magnet_uri
-            assert mock_signature.delay.call_count == 2
-            mock_signature.delay.assert_any_call(magnet_uri)
+        assert signature_mock.call_count == 2
+        assert [call.args[0] for call in signature_mock.call_args_list] == [
+            "sync_item_torrent_info",
+            "sync_item_torrent_info",
+        ]
+        assert [
+            call.args[0] for call in signature_mock.return_value.delay.call_args_list
+        ] == ["magnet:?xt=urn:btih:a", "magnet:?xt=urn:btih:b"]

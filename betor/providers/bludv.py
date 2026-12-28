@@ -2,7 +2,7 @@ from .provider import Provider
 
 bludv = Provider(
     "bludv",
-    "https://bludvfilmes2.xyz",
+    "https://bludv4.com",
     "{base_url}/page/{page}/",
     "{base_url}/?s={qs}",
     "{base_url}/page/{page}/?s={qs}",
@@ -14,6 +14,7 @@ bludv = Provider(
         "bludv2.xyz",
         "bludvfilmes.xyz",
         "bludvfilmes1.xyz",
+        "bludvfilmes2.xyz",
     ],
-    cf_clearance_domain=".bludvfilmes1.xyz",
+    cf_clearance_domain=".bludv4.com",
 )

@@ -12,9 +12,13 @@ class JobMonitorNotFound(Exception):
         self.job_monitor_id = job_monitor_id
 
 
-class TorrentMetadataTimeout(Exception):
+class InvalidMagnetURI(Exception):
     pass
 
 
-class TorrentTrackersInfoNotFound(Exception):
+class TorrentMetadataNotAvailable(Exception):
+    pass
+
+
+class TorrentStatsAPIError(Exception):
     pass
