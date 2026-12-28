@@ -118,6 +118,15 @@ class DownloadItemsCacheSettings(BaseSettings):
     ttl_seconds: int = 3600
 
 
+class OtelStatsCollectorSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="allow")
+
+    otel_exporter_otlp_endpoint: Optional[str] = None
+    otel_exporter_otlp_metrics_endpoint: Optional[str] = None
+    otel_exporter_otlp_headers: Optional[str] = None
+    otel_service_name: str = "betor-scrapy"
+
+
 flaresolverr_settings = FlareSolverrSettings()
 database_mongodb_settings = DatabaseMongoDBSettings()
 database_redis_settings = DatabaseRedisSettings()
@@ -128,5 +137,6 @@ itmdb_api_settings = ITMDBApiSettings()
 store_torrent_file_settings = StoreTorrentFileSettings()
 torrent_stats_settings = TorrentStatsSettings()
 influx_db_stats_collector_settings = InfluxDBStatsCollectorSettings()
+otel_stats_collector_settings = OtelStatsCollectorSettings()
 download_items_store_settings = DownloadItemsStoreSettings()
 download_items_cache_settings = DownloadItemsCacheSettings()
