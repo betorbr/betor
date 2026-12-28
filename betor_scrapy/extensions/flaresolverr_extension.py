@@ -154,7 +154,9 @@ class FlareSolverrExtension:
         )
 
     def create_session(self, spider: Optional[scrapy.Spider] = None) -> str:
-        if len(self.get_available_sessions()) >= self.max_sessions:
+        available_sessions = self.get_available_sessions()
+        if len(available_sessions) >= self.max_sessions:
+            self.set_stat(SESSION_AVAILABLE_STAT, len(available_sessions), spider)
             raise FlareSolverrSessionsExceeded()
         session_name = f"{self.session_prefix}{uuid4()}"
         started_at = time.monotonic()
@@ -211,16 +213,15 @@ class FlareSolverrExtension:
         available_sessions = self.get_available_sessions()
         while len(available_sessions) < self.max_sessions:
             try:
-                session = self.create_session(spider)
+                available_sessions.add(self.create_session(spider))
             except FlareSolverrSessionsExceeded:
-                break
+                return
             except Exception as error:
                 if spider:
                     spider.logger.warning(
                         "Giving up on FlareSolverr session creation: %s", error
                     )
                 break
-            available_sessions.add(session)
         self.set_stat(SESSION_AVAILABLE_STAT, len(available_sessions), spider)
 
     def destroy_session(self, session: str) -> None:

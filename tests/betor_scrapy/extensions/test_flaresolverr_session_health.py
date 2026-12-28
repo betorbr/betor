@@ -7,7 +7,10 @@ from scrapy.settings import Settings
 from scrapy.statscollectors import MemoryStatsCollector
 
 from betor_scrapy.extensions import flaresolverr_extension
-from betor_scrapy.extensions.flaresolverr_extension import FlareSolverrExtension
+from betor_scrapy.extensions.flaresolverr_extension import (
+    FlareSolverrExtension,
+    FlareSolverrSessionsExceeded,
+)
 
 
 class FakeRedis:
@@ -39,6 +42,7 @@ class FakeFlareSolverr:
         self.list_script: List[Optional[Exception]] = []
         self.destroy_script: List[Optional[Exception]] = []
         self.create_registers_before_failing = False
+        self.on_list: Optional[Any] = None
 
     def post(
         self,
@@ -50,7 +54,12 @@ class FakeFlareSolverr:
         self.calls.append({"cmd": json["cmd"], "json": json, "timeout": timeout})
         if json["cmd"] == "sessions.list":
             self._raise(self.list_script)
-            return self._response({"sessions": list(self.sessions)})
+            sessions = list(self.sessions)
+            if self.on_list:
+                callback, self.on_list = self.on_list, None
+                callback(self)
+                sessions = list(self.sessions)
+            return self._response({"sessions": sessions})
         if json["cmd"] == "sessions.create":
             error = self._next(self.create_script)
             if error is not None:
@@ -330,6 +339,35 @@ def test_destroy_failure_is_a_warning(flaresolverr: FakeFlareSolverr) -> None:
 
     assert spider.logger.warnings
     assert extension.redis_client.closed is True
+
+
+def test_exceeded_session_records_the_available_count(
+    flaresolverr: FakeFlareSolverr,
+) -> None:
+    extension, spider = build(FLARESOLVERR_MAX_SESSIONS=2)
+    flaresolverr.sessions = ["flaresolverr-extension:a", "flaresolverr-extension:b"]
+
+    with pytest.raises(FlareSolverrSessionsExceeded):
+        extension.create_session(spider)
+
+    assert stat(spider, "flaresolverr/session_available") == 2
+    assert flaresolverr.commands("sessions.create") == []
+
+
+def test_exceeded_inside_create_sessions_keeps_the_fresh_count(
+    flaresolverr: FakeFlareSolverr,
+) -> None:
+    extension, spider = build(FLARESOLVERR_MAX_SESSIONS=1)
+
+    def another_job_created_a_session(fake: FakeFlareSolverr) -> None:
+        fake.sessions.append("flaresolverr-extension:other-job")
+
+    flaresolverr.on_list = another_job_created_a_session
+
+    extension.create_sessions(spider)
+
+    assert stat(spider, "flaresolverr/session_available") == 1
+    assert flaresolverr.commands("sessions.create") == []
 
 
 def test_sessions_of_another_prefix_are_ignored(
