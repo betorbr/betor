@@ -91,19 +91,6 @@ def resolve_metrics_endpoint(
     return f"{base_url.rstrip('/')}{METRICS_PATH}"
 
 
-def parse_headers(raw_headers: Optional[str]) -> Optional[Dict[str, str]]:
-    if not raw_headers:
-        return None
-    headers = {}
-    for item in raw_headers.split(","):
-        if not item.strip():
-            continue
-        key, _, value = item.partition("=")
-        if key.strip():
-            headers[key.strip()] = value.strip()
-    return headers or None
-
-
 def is_numeric(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -118,7 +105,7 @@ class OpenTelemetryStatsCollector(StatsCollector):
                 settings.get("OTEL_STATS_COLLECTOR_ENDPOINT"),
                 settings.get("OTEL_STATS_COLLECTOR_METRICS_ENDPOINT"),
             ),
-            headers=parse_headers(settings.get("OTEL_STATS_COLLECTOR_HEADERS")),
+            headers=settings.get("OTEL_STATS_COLLECTOR_HEADERS"),
             timeout=settings.getint("OTEL_STATS_COLLECTOR_TIMEOUT", DEFAULT_TIMEOUT),
         )
         self.reader = PeriodicExportingMetricReader(

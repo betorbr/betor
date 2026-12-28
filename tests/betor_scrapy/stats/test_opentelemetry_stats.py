@@ -15,7 +15,6 @@ from betor_scrapy.stats.opentelemetry_stats import (
     DEFAULT_FLUSH_TIMEOUT_MILLIS,
     ELAPSED_TIME_BUCKETS,
     OpenTelemetryStatsCollector,
-    parse_headers,
     resolve_metrics_endpoint,
 )
 
@@ -336,7 +335,10 @@ def test_metrics_endpoint_comes_from_the_collector_settings(exporters: Any) -> N
     build_collector(
         OTEL_STATS_COLLECTOR_ENDPOINT="http://collector:4318",
         OTEL_STATS_COLLECTOR_METRICS_ENDPOINT="http://metrics:4318",
-        OTEL_STATS_COLLECTOR_HEADERS="Authorization=Bearer token,X-Scope=betor",
+        OTEL_STATS_COLLECTOR_HEADERS={
+            "Authorization": "Bearer token",
+            "X-Scope": "betor",
+        },
     )
 
     exporter = exporters.instances[0]
@@ -355,15 +357,3 @@ def test_resolve_metrics_endpoint() -> None:
 
     for endpoint, metrics_endpoint, expected in cases:
         assert resolve_metrics_endpoint(endpoint, metrics_endpoint) == expected
-
-
-def test_parse_headers() -> None:
-    cases = [
-        (None, None),
-        ("", None),
-        ("key=value", {"key": "value"}),
-        ("k1=v1, k2=v2 ", {"k1": "v1", "k2": "v2"}),
-    ]
-
-    for raw_headers, expected in cases:
-        assert parse_headers(raw_headers) == expected

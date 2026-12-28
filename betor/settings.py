@@ -1,7 +1,25 @@
-from typing import Optional
+from typing import Annotated, Any, Dict, Optional
 
-from pydantic import computed_field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BeforeValidator, computed_field
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+def parse_headers(value: Any) -> Optional[Dict[str, str]]:
+    if value is None or isinstance(value, dict):
+        return value
+    headers = {}
+    for item in str(value).split(","):
+        if not item.strip():
+            continue
+        key, _, header_value = item.partition("=")
+        if key.strip():
+            headers[key.strip()] = header_value.strip()
+    return headers or None
+
+
+OtelHeaders = Annotated[
+    Optional[Dict[str, str]], NoDecode, BeforeValidator(parse_headers)
+]
 
 
 class FlareSolverrSettings(BaseSettings):
@@ -122,7 +140,7 @@ class OtelStatsCollectorSettings(BaseSettings):
 
     endpoint: Optional[str] = None
     metrics_endpoint: Optional[str] = None
-    headers: Optional[str] = None
+    headers: OtelHeaders = None
     service_name: str = "betor-scrapy"
     timeout: int = 30
     flush_timeout_millis: int = 3000
