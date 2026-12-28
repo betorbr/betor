@@ -206,22 +206,18 @@ def test_absent_stat_does_not_produce_a_metric(exporters: Any) -> None:
     assert list(exported) == ["scrapy_stats_item_scraped_count"]
 
 
-@pytest.mark.parametrize(
-    "stats",
-    [
+def test_stats_outside_the_mapping_are_not_exported(exporters: Any) -> None:
+    unmapped_stats: List[Dict[str, Any]] = [
         {"scheduler/enqueued": 3},
         {"start_time": datetime(2026, 12, 27, 10, 0, 0)},
         {"log_count/ERROR": 1},
         {"robotstxt/robotstxt_good": True},
-    ],
-)
-def test_stats_outside_the_mapping_are_not_exported(
-    exporters: Any, stats: Dict[str, Any]
-) -> None:
-    collector = build_collector()
-    persist(collector, stats)
+    ]
 
-    assert data_points(exporters.instances[0]) == {}
+    for stats in unmapped_stats:
+        collector = build_collector()
+        persist(collector, stats)
+        assert data_points(exporters.instances[-1]) == {}
 
 
 def test_missing_spider_skips_persist(
@@ -329,29 +325,25 @@ def test_metrics_endpoint_comes_from_the_standard_variables(exporters: Any) -> N
     assert exporter.headers == {"Authorization": "Bearer token", "X-Scope": "betor"}
 
 
-@pytest.mark.parametrize(
-    "endpoint, metrics_endpoint, expected",
-    [
+def test_resolve_metrics_endpoint() -> None:
+    cases = [
         ("http://collector:4318", None, "http://collector:4318/v1/metrics"),
         (None, "http://metrics:4318", "http://metrics:4318/v1/metrics"),
         (None, None, "http://localhost:4318/v1/metrics"),
         (None, "http://metrics:4318/v1/metrics", "http://metrics:4318/v1/metrics"),
-    ],
-)
-def test_resolve_metrics_endpoint(
-    endpoint: Any, metrics_endpoint: Any, expected: str
-) -> None:
-    assert resolve_metrics_endpoint(endpoint, metrics_endpoint) == expected
+    ]
+
+    for endpoint, metrics_endpoint, expected in cases:
+        assert resolve_metrics_endpoint(endpoint, metrics_endpoint) == expected
 
 
-@pytest.mark.parametrize(
-    "raw_headers, expected",
-    [
+def test_parse_headers() -> None:
+    cases = [
         (None, None),
         ("", None),
         ("key=value", {"key": "value"}),
         ("k1=v1, k2=v2 ", {"k1": "v1", "k2": "v2"}),
-    ],
-)
-def test_parse_headers(raw_headers: Any, expected: Any) -> None:
-    assert parse_headers(raw_headers) == expected
+    ]
+
+    for raw_headers, expected in cases:
+        assert parse_headers(raw_headers) == expected
