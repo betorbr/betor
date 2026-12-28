@@ -48,15 +48,20 @@ def build_spider(flaresolverr: Any) -> Any:
     spider = SimpleNamespace(
         crawler=crawler, logger=FakeLogger(), flaresolverr=flaresolverr
     )
+    crawler.spider = spider
     return spider
+
+
+def build_middleware(spider: Any) -> CloudflareDownloaderMiddleware:
+    return CloudflareDownloaderMiddleware(spider.crawler)
 
 
 def test_no_session_skips_flaresolverr_with_a_warning() -> None:
     spider = build_spider(FakeExtension(set()))
-    middleware = CloudflareDownloaderMiddleware()
+    middleware = build_middleware(spider)
     request = scrapy.Request("https://example.com/")
 
-    result = middleware.solves_cloudflare(spider, request)  # type: ignore[arg-type]
+    result = middleware.solves_cloudflare(request)
 
     assert result is None
     assert spider.logger.warnings
@@ -67,10 +72,10 @@ def test_no_session_skips_flaresolverr_with_a_warning() -> None:
 
 def test_a_session_is_used_when_available() -> None:
     spider = build_spider(FakeExtension({"flaresolverr-extension:a"}))
-    middleware = CloudflareDownloaderMiddleware()
+    middleware = build_middleware(spider)
     request = scrapy.Request("https://example.com/")
 
-    result = middleware.solves_cloudflare(spider, request)  # type: ignore[arg-type]
+    result = middleware.solves_cloudflare(request)
 
     assert result is not None
     assert result.meta["download_slot"] == "flaresolverr-extension:a"
