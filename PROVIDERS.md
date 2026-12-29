@@ -1,6 +1,6 @@
 ---
 title: "Status dos providers"
-updated_at: 2026-12-26
+updated_at: 2026-12-29
 generated_by: betor-provider-scan
 ---
 
@@ -9,7 +9,7 @@ generated_by: betor-provider-scan
 | `comando-torrents` | ok | 2026-12-26 | 0 |
 | `bludv` | ok | 2026-12-26 | 0 |
 | `torrent-dos-filmes` | ok | 2026-12-26 | 0 |
-| `starck-filmes` | ok | 2026-12-26 | 0 |
+| `starck-filmes` | ok | 2026-12-29 | 0 |
 | `rede-torrent` | ok | 2026-12-26 | 0 |
 | `sem-torrent` | ok | 2026-12-26 | 0 |
 | `hdrtorrents` | ok | 2026-12-26 | 0 |
@@ -82,17 +82,17 @@ generated_by: betor-provider-scan
 ## starck-filmes
 
 - **Estado**: ok
-- **base_url**: `https://starckfilmes-v37.com`
-- **Atualizado em**: 2026-12-26
-- **URL final**: `https://starckfilmes-v37.com/`
+- **base_url**: `https://starckfilmes-v39.com`
+- **Atualizado em**: 2026-12-29
+- **URL final**: `https://starckfilmes-v39.com/`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: Starck Filmes - Página 1 | Baixe Filmes e Séries Torrent Dublados e Legendados
 - **cf_clearance**: não usa (cookie: -; provider: `-`)
 - **Listagem (home)**: 32 links, 0 itens
-- **Paginação**: `https://starckfilmes-v37.com/page/2/` — 32 links, 0 itens
-- **Busca**: `https://starckfilmes-v37.com/?s=matrix` — 3 links, 0 itens
-- **Busca (página 2)**: `https://starckfilmes-v37.com/page/2/?s=matrix` — 0 links, 0 itens
-- **Item de amostra**: `https://starckfilmes-v37.com/catalog/12-12-12-1-temporada-2026-13-11-2026/`
+- **Paginação**: `https://starckfilmes-v39.com/page/2/` — 32 links, 0 itens
+- **Busca**: `https://starckfilmes-v39.com/?s=luta` — 32 links, 0 itens
+- **Busca (página 2)**: `https://starckfilmes-v39.com/page/2/?s=luta` — 3 links, 0 itens
+- **Item de amostra**: `https://starckfilmes-v39.com/catalog/12-12-12-1-temporada-2026-13-11-2026/`
 - **Campos do item**: `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `raw_title`, `title`, `year`
 
 **Pendências**
@@ -301,9 +301,9 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
     },
     {
         "provider": "starck-filmes",
-        "base_url": "https://starckfilmes-v37.com",
-        "atualizado_em": "2026-12-26",
-        "url_final": "https://starckfilmes-v37.com/",
+        "base_url": "https://starckfilmes-v39.com",
+        "atualizado_em": "2026-12-29",
+        "url_final": "https://starckfilmes-v39.com/",
         "status_http": 200,
         "mensagem": "Challenge not detected!",
         "titulo": "Starck Filmes - Página 1 | Baixe Filmes e Séries Torrent Dublados e Legendados",
@@ -313,10 +313,10 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "cf_situacao": "não usa",
         "home_links": 32,
         "home_itens": 0,
-        "pagina2_url": "https://starckfilmes-v37.com/page/2/",
+        "pagina2_url": "https://starckfilmes-v39.com/page/2/",
         "pagina2_links": 32,
         "pagina2_itens": 0,
-        "amostra_url": "https://starckfilmes-v37.com/catalog/12-12-12-1-temporada-2026-13-11-2026/",
+        "amostra_url": "https://starckfilmes-v39.com/catalog/12-12-12-1-temporada-2026-13-11-2026/",
         "amostra_origem": "home",
         "amostra_campos": [
             "languages",
@@ -329,12 +329,12 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         ],
         "amostra_faltando": [],
         "home_html_candidatos": null,
-        "busca_qs": "matrix",
-        "busca_url": "https://starckfilmes-v37.com/?s=matrix",
-        "busca_links": 3,
+        "busca_qs": "luta",
+        "busca_url": "https://starckfilmes-v39.com/?s=luta",
+        "busca_links": 32,
         "busca_itens": 0,
-        "busca2_url": "https://starckfilmes-v37.com/page/2/?s=matrix",
-        "busca2_links": 0,
+        "busca2_url": "https://starckfilmes-v39.com/page/2/?s=luta",
+        "busca2_links": 3,
         "busca2_itens": 0,
         "pendencias": []
     },
