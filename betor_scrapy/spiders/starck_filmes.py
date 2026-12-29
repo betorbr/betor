@@ -17,6 +17,15 @@ class StarckFilmesSpider(ProviderSpider, scrapy.Spider):
     name = starck_filmes.slug
     allowed_domains = starck_filmes.domains
 
+    # Links do `div.infos` (`?year=2026`, `?resolution=1080p`, `?genre=...`,
+    # `?type=filme`). O `?type=` não é usado: a página de série também vem
+    # marcada como "Filmes".
+    INFOS_XPATH = (
+        "//div[@class='main-title']//div[@class='infos']//a[contains(@href, '?')]/@href"
+    )
+    YEAR_REGEX = r"\?year=(\d{4})"
+    QUALITYS_REGEX = r"\?resolution=([^&\"]+)"
+
     @classmethod
     def unshuffle_string(cls, shuffled: str) -> str:
         length = len(shuffled)
@@ -116,6 +125,10 @@ class StarckFilmesSpider(ProviderSpider, scrapy.Spider):
         ]
         for field, value in extract_fields(informacoes_text):
             loader.add_value(field, value)
+        # `year` e `qualitys` também aparecem no `div.infos`, fora da descrição.
+        # Como o `Lançamento:` já alimenta o `year`, o valor da descrição vence.
+        loader.add_xpath("year", self.INFOS_XPATH, re=self.YEAR_REGEX)
+        loader.add_xpath("qualitys", self.INFOS_XPATH, re=self.QUALITYS_REGEX)
         loader.add_xpath("raw_title", "//div[@class='main-title']//h1//text()")
         loader.add_xpath("magnet_uris", "//a[starts-with(@href, 'magnet')]/@href")
 
