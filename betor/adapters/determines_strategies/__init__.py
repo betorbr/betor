@@ -5,6 +5,7 @@ from .provider_url_mapping_strategy import ProviderURLMappingStrategy
 from .raw_imdb_id_strategy import RawImdbIdStrategy
 from .raw_item_type_strategy import RawItemTypeStrategy
 from .tmdb_find_by_imdb_strategy import TmdbFindByImdbStrategy
+from .tmdb_title_search_strategy import TmdbTitleSearchStrategy
 from .tmdb_translated_title_search_strategy import TmdbTranslatedTitleSearchStrategy
 from .tmdb_trending_strategy import TmdbTrendingStrategy
 
@@ -14,6 +15,7 @@ __all__ = [
     "RawItemTypeStrategy",
     "ImdbSuggestionStrategy",
     "ImdbSearchStrategy",
+    "TmdbTitleSearchStrategy",
     "TmdbTrendingStrategy",
     "TmdbFindByImdbStrategy",
     "ImdbFindByTmdbStrategy",
