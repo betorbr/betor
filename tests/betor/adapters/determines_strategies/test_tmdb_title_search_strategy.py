@@ -219,6 +219,26 @@ class TestCall:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "raw_item",
+        [{"title": None, "translated_title": "Medley", "year": 2026}],
+        indirect=["raw_item"],
+    )
+    async def test_resolves_item_with_only_translated_title(
+        self,
+        strategy: TmdbTitleSearchStrategy,
+        itmdb_api: mock.AsyncMock,
+        raw_item: RawItem,
+    ):
+        itmdb_api.search.return_value = [MEDLEY]
+
+        results = await collect(strategy, raw_item)
+
+        assert [(r[2], r[3], r[4]) for r in results] == [
+            ("tt34452103", "1451022", ItemType.movie)
+        ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "raw_item",
         [{"title": "Medley", "year": 2026}],
         indirect=["raw_item"],
     )

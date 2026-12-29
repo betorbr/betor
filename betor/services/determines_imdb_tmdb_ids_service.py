@@ -12,7 +12,6 @@ from betor.adapters.determines_strategies import (
     RawItemTypeStrategy,
     TmdbFindByImdbStrategy,
     TmdbTitleSearchStrategy,
-    TmdbTranslatedTitleSearchStrategy,
     TmdbTrendingStrategy,
 )
 from betor.entities import RawItem
@@ -74,7 +73,6 @@ class DeterminesIMDbTMDBIdsService:
             ImdbSuggestionStrategy(self.imdb_suggestion_api),
             TmdbTitleSearchStrategy(self.itmdb_api),
             TmdbTrendingStrategy(self.tmdb_trending_api),
-            TmdbTranslatedTitleSearchStrategy(self.itmdb_api),
             TmdbFindByImdbStrategy(self.itmdb_api),
             ImdbFindByTmdbStrategy(self.itmdb_api),
         ]

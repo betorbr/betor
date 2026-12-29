@@ -376,6 +376,16 @@ class TestRunStrategies:
 
 
 class TestStrategiesOrder:
+    def test_does_not_have_removed_strategies(
+        self, determines_service: DeterminesIMDbTMDBIdsService
+    ):
+        names = [
+            strategy.__class__.__name__ for strategy in determines_service.strategies
+        ]
+        # TmdbTranslatedTitleSearchStrategy virou subconjunto de
+        # TmdbTitleSearchStrategy (mesma query, sem imdb_id e sem penalidade de ano).
+        assert "TmdbTranslatedTitleSearchStrategy" not in names
+
     def test_tmdb_title_search_runs_before_tmdb_trending(
         self, determines_service: DeterminesIMDbTMDBIdsService
     ):
