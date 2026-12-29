@@ -2,7 +2,7 @@ from unittest import mock
 
 import pytest
 
-from betor.utils import extract_magnet_info_hash, jaccard_similarity
+from betor.utils import extract_magnet_info_hash, extract_year, jaccard_similarity
 
 
 class TestJaccardSimilarity:
@@ -45,3 +45,21 @@ class TestExtractMagnetInfoHash:
 
     def test_returns_none_for_invalid_magnet(self):
         assert extract_magnet_info_hash("invalid") is None
+
+
+class TestExtractYear:
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            (2026, 2026),
+            ("2026", 2026),
+            (" 2026 ", 2026),
+            ("2026-10-29", 2026),
+            ("2026-10-29T12:00:00Z", 2026),
+            (None, None),
+            ("", None),
+            ("sem ano", None),
+        ],
+    )
+    def test_extract_year(self, value, expected):
+        assert extract_year(value) == expected
