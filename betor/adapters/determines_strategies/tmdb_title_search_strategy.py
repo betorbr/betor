@@ -1,0 +1,85 @@
+from typing import Generator, Optional, Tuple
+
+from betor.entities import RawItem
+from betor.enums import ItemType
+from betor.external_apis import ITMDBAPI, ITMDBAPIError, ITMDBSearchItemResponse
+from betor.types import Scores, StrategyGenerator
+from betor.utils import jaccard_similarity
+
+from .mixins import YearPenaltyMixin
+from .strategy import Strategy
+
+
+class TmdbTitleSearchStrategy(YearPenaltyMixin, Strategy):
+    """Resolve IMDb/TMDB ids buscando o título no iTMDB.
+
+    Cobre os raw items que chegam sem ``imdb_id``, sem ``tmdb_id`` e sem
+    ``translated_title`` (caso do ``starck-filmes``), que hoje dependem apenas
+    do scraping do themoviedb.org. A busca do iTMDB devolve ``tmdb_id`` e
+    ``imdb_id`` na mesma resposta, então a estratégia emite os dois de uma vez.
+    """
+
+    SCORE = 100.0
+    MIN_SIMILARITY = 0.95
+
+    @classmethod
+    def build_queries(cls, raw_item: RawItem) -> Generator[Tuple[str, str], None, None]:
+        """Pares ``(query, language)`` do raw item.
+
+        O título traduzido é buscado em ``pt-BR`` e o título original em
+        ``en-US``; quando os dois são iguais a busca acontece uma vez só.
+        """
+        if raw_item["translated_title"]:
+            yield raw_item["translated_title"], "pt-BR"
+        if raw_item["title"] and raw_item["title"] != raw_item["translated_title"]:
+            yield raw_item["title"], "en-US"
+
+    @classmethod
+    def title_similarity(cls, result: ITMDBSearchItemResponse, query: str) -> float:
+        return max(
+            jaccard_similarity(result.get("title") or "", query),
+            jaccard_similarity(result.get("original_title") or "", query),
+        )
+
+    @classmethod
+    def item_type(cls, result: ITMDBSearchItemResponse) -> Optional[ItemType]:
+        media_type = result.get("media_type")
+        if media_type == "movie":
+            return ItemType.movie
+        if media_type == "tv":
+            return ItemType.tv
+        return None
+
+    def __init__(self, itmdb_api: ITMDBAPI):
+        self.itmdb_api = itmdb_api
+
+    async def __call__(
+        self,
+        raw_item: RawItem,
+        imdb_scores: Optional[Scores] = None,
+        tmdb_scores: Optional[Scores] = None,
+    ) -> StrategyGenerator:
+        for query, language in self.build_queries(raw_item):
+            try:
+                results = await self.itmdb_api.search(query, language)
+            except ITMDBAPIError:
+                continue
+            for result in results:
+                similarity = self.title_similarity(result, query)
+                if similarity < self.MIN_SIMILARITY:
+                    continue
+                imdb_id = result.get("imdb_id") or None
+                tmdb_id = result.get("tmdb_id") or result.get("id")
+                if not imdb_id and not tmdb_id:
+                    continue
+                item_type = self.item_type(result)
+                year_penalty = self.year_penalty(
+                    raw_item["year"], result.get("year"), item_type
+                )
+                yield (
+                    self,
+                    self.SCORE * similarity * year_penalty,
+                    imdb_id,
+                    str(tmdb_id) if tmdb_id else None,
+                    item_type,
+                )
