@@ -2,14 +2,19 @@ from typing import Generator, Optional
 
 from betor.entities import RawItem
 from betor.enums import ItemType
-from betor.external_apis import TMDBTrendingAPI, TMDBTrendingAPIError
+from betor.external_apis import (
+    TMDBTrendingAPI,
+    TMDBTrendingAPIError,
+    TMDBTrendingResponseResultTitle,
+)
 from betor.types import Scores, StrategyGenerator
 from betor.utils import jaccard_similarity
 
+from .mixins import YearPenaltyMixin
 from .strategy import Strategy
 
 
-class TmdbTrendingStrategy(Strategy):
+class TmdbTrendingStrategy(YearPenaltyMixin, Strategy):
     @staticmethod
     def build_queries(raw_item: RawItem) -> Generator[str, None, None]:
         if raw_item["title"] and raw_item["year"]:
@@ -40,6 +45,9 @@ class TmdbTrendingStrategy(Strategy):
             for result in data.get("results", []):
                 if isinstance(result, str):
                     continue
+                item_type = self.item_type(result)
+                if not item_type:
+                    continue
                 name_similarity = jaccard_similarity(
                     result.get("name", ""),
                     raw_item["translated_title"] or raw_item["title"] or "",
@@ -51,11 +59,24 @@ class TmdbTrendingStrategy(Strategy):
                 similarity = max(name_similarity, original_name_similarity)
                 if similarity < 0.95:
                     continue
-                if result.get("media_type") == "movie":
-                    yield self, similarity * 100, None, str(
-                        result.get("id")
-                    ), ItemType.movie
-                if result.get("media_type") == "tv":
-                    yield self, similarity * 100, None, str(
-                        result.get("id")
-                    ), ItemType.tv
+                year_penalty = self.year_penalty(
+                    raw_item["year"],
+                    result.get("release_date") or result.get("first_air_date"),
+                    item_type,
+                )
+                yield (
+                    self,
+                    similarity * 100 * year_penalty,
+                    None,
+                    str(result.get("id")),
+                    item_type,
+                )
+
+    @classmethod
+    def item_type(cls, result: TMDBTrendingResponseResultTitle) -> Optional[ItemType]:
+        media_type = result.get("media_type")
+        if media_type == "movie":
+            return ItemType.movie
+        if media_type == "tv":
+            return ItemType.tv
+        return None

@@ -9,10 +9,19 @@ from betor.external_apis import (
 )
 from betor.types import Scores, StrategyGenerator
 
+from .mixins import YearPenaltyMixin
 from .strategy import Strategy
 
 
-class ImdbSuggestionStrategy(Strategy):
+class ImdbSuggestionStrategy(YearPenaltyMixin, Strategy):
+    @classmethod
+    def item_type(cls, qid: str) -> Optional[ItemType]:
+        if qid == "movie":
+            return ItemType.movie
+        if qid in ["tvSeries", "tvMiniSeries"]:
+            return ItemType.tv
+        return None
+
     def __init__(self, imdb_suggestion_api: IMDbSuggestionAPI):
         self.imdb_suggestion_api = imdb_suggestion_api
 
@@ -37,9 +46,12 @@ class ImdbSuggestionStrategy(Strategy):
                     raw_item_cast = set(raw_item["cast"])
                     if not suggestion_cast.intersection(raw_item_cast):
                         continue
-                    if s["qid"] == "movie":
-                        yield self, 50.0, s["id"], None, ItemType.movie
-                    if s["qid"] in ["tvSeries", "tvMiniSeries"]:
-                        yield self, 50.0, s["id"], None, ItemType.tv
+                    item_type = self.item_type(s["qid"])
+                    if not item_type:
+                        continue
+                    year_penalty = self.year_penalty(
+                        raw_item["year"], s.get("y"), item_type
+                    )
+                    yield self, 50.0 * year_penalty, s["id"], None, item_type
             except IMDbSuggestionAPIError:
                 return

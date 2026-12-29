@@ -15,6 +15,7 @@ class TMDBTrendingResponseResultTitle(TypedDict):
     popularity: float
     poster_path: str
     release_date: str
+    first_air_date: str
     name: str
     video: bool
     vote_average: float
