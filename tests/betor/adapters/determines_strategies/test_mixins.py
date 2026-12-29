@@ -1,27 +1,9 @@
-from typing import Any, Optional
+from typing import Optional
 
 import pytest
 
 from betor.adapters.determines_strategies.mixins import YearPenaltyMixin
 from betor.enums import ItemType
-
-
-class TestYearFrom:
-    @pytest.mark.parametrize(
-        ("value", "expected"),
-        [
-            (2026, 2026),
-            ("2026", 2026),
-            (" 2026 ", 2026),
-            ("2026-10-29", 2026),
-            ("2026-10-29T12:00:00Z", 2026),
-            (None, None),
-            ("", None),
-            ("sem ano", None),
-        ],
-    )
-    def test_year_from(self, value: Any, expected: Optional[int]):
-        assert YearPenaltyMixin.year_from(value) == expected
 
 
 class TestYearPenalty:
@@ -36,11 +18,10 @@ class TestYearPenalty:
             (2026, 2007, 0.05),
             (2026, 2006, 0.0),
             (2026, 2000, 0.0),
-            ("2026-10-29", "2026-03-01", 1.0),
         ],
     )
     def test_penalty_by_distance(
-        self, raw_year: Any, result_year: Any, expected: float
+        self, raw_year: int, result_year: int, expected: float
     ):
         assert YearPenaltyMixin.year_penalty(
             raw_year, result_year, ItemType.movie
@@ -52,10 +33,11 @@ class TestYearPenalty:
             (2026, None, 0.5),
             (None, 2026, 0.5),
             (None, None, 0.5),
-            (2026, "sem ano", 0.5),
         ],
     )
-    def test_unknown_year(self, raw_year: Any, result_year: Any, expected: float):
+    def test_unknown_year(
+        self, raw_year: Optional[int], result_year: Optional[int], expected: float
+    ):
         assert YearPenaltyMixin.year_penalty(
             raw_year, result_year, ItemType.movie
         ) == pytest.approx(expected)

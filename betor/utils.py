@@ -1,6 +1,6 @@
 import base64
 import re
-from typing import Optional
+from typing import Any, Optional
 
 import torf
 
@@ -8,6 +8,16 @@ import torf
 DETERMINES_EPISODES_REGEX = re.compile(r"(?i)S(?P<season>\d{1,2})E(?P<episode>\d{1,2})")
 # Temporada no nome do release/torrent (S02, ...).
 DETERMINES_SEASON_REGEX = re.compile(r"(?i)S(?P<season>\d{1,2})")
+
+
+def extract_year(value: Any) -> Optional[int]:
+    """Extrai o ano de ``int``, ``"2026"`` ou data ISO ``"2026-10-29"``."""
+    if value is None:
+        return None
+    try:
+        return int(str(value).strip()[:4])
+    except (TypeError, ValueError):
+        return None
 
 
 def jaccard_similarity(a: str, b: str) -> float:

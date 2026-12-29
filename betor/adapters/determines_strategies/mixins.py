@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Optional
 
 from betor.enums import ItemType
 
@@ -25,27 +25,15 @@ class YearPenaltyMixin:
     UNKNOWN_YEAR_PENALTY = 0.5
 
     @classmethod
-    def year_from(cls, value: Any) -> Optional[int]:
-        """Extrai o ano de ``int``, ``"2026"`` ou data ISO ``"2026-10-29"``."""
-        if value is None:
-            return None
-        try:
-            return int(str(value).strip()[:4])
-        except (TypeError, ValueError):
-            return None
-
-    @classmethod
     def year_penalty(
         cls,
-        raw_year: Any,
-        result_year: Any,
+        raw_year: Optional[int],
+        result_year: Optional[int],
         item_type: Optional[ItemType] = None,
     ) -> float:
-        year = cls.year_from(raw_year)
-        result = cls.year_from(result_year)
-        if year is None or result is None:
+        if raw_year is None or result_year is None:
             return cls.UNKNOWN_YEAR_PENALTY
-        distance = year - result
+        distance = raw_year - result_year
         if item_type == ItemType.tv and distance > 0:
             return 1.0
         return max(0.0, 1.0 - cls.YEAR_PENALTY_STEP * abs(distance))

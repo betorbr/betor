@@ -8,7 +8,7 @@ from betor.external_apis import (
     TMDBTrendingResponseResultTitle,
 )
 from betor.types import Scores, StrategyGenerator
-from betor.utils import jaccard_similarity
+from betor.utils import extract_year, jaccard_similarity
 
 from .mixins import YearPenaltyMixin
 from .strategy import Strategy
@@ -59,10 +59,11 @@ class TmdbTrendingStrategy(YearPenaltyMixin, Strategy):
                 similarity = max(name_similarity, original_name_similarity)
                 if similarity < 0.95:
                     continue
+                result_year = extract_year(
+                    result.get("release_date") or result.get("first_air_date")
+                )
                 year_penalty = self.year_penalty(
-                    raw_item["year"],
-                    result.get("release_date") or result.get("first_air_date"),
-                    item_type,
+                    raw_item["year"], result_year, item_type
                 )
                 yield (
                     self,
