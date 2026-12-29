@@ -46,9 +46,9 @@ Só domínio e `cf_clearance`, sem rodar spider (rápido):
 poetry run python .agents/skills/betor-provider-scan/scripts/scan.py --sem-parse
 ```
 
-A busca de cada provider é montada com um termo fixo (`--qs`, default
-`matrix`): a URL de busca tem que devolver a mesma lista de links da listagem, e
-é isso que o relatório confere.
+A busca de cada provider é montada com um termo fixo (`--qs`, default `luta`,
+que rende mais resultados que termos específicos): a URL de busca tem que
+devolver a mesma lista de links da listagem, e é isso que o relatório confere.
 
 O script escreve `PROVIDERS.md` (frontmatter com `updated_at`), imprime um resumo
 por provider e sai com código 1 quando há pendência. Para revisar antes de

@@ -76,7 +76,7 @@ os links de "próxima página" e compare com o template do provider.
 A busca é a mesma listagem, com outro template: `provider.get_search_url(qs)`
 (e `get_search_url(qs, page)` para a página 2, quando existe `search_page_url`).
 O relatório do `scan.py` monta as duas com um termo fixo (`--qs`, default
-`matrix`) e roda `scrapy parse`:
+`luta`) e roda `scrapy parse`:
 
 - com links → a busca funciona;
 - **zero links, mas a página foi parseada como item** → o `parse` não reconhece

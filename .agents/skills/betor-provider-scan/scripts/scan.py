@@ -739,9 +739,9 @@ def main() -> int:
     parser.add_argument("--json", action="store_true", help="saída em JSON.")
     parser.add_argument(
         "--qs",
-        default="matrix",
+        default="luta",
         help="termo usado para montar e testar a busca dos providers "
-        "(default: matrix).",
+        "(default: luta).",
     )
     parser.add_argument(
         "--timeout",
