@@ -24,7 +24,7 @@ async def lifespan(app: BetorFastAPI):
     app.scheduler.shutdown()
 
 
-app = BetorFastAPI(lifespan=lifespan, version="2.0.1", title="BeTor API")
+app = BetorFastAPI(lifespan=lifespan, version="2.0.2", title="BeTor API")
 instrumentator = Instrumentator()
 
 add_pagination(app)
