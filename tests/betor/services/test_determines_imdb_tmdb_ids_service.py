@@ -373,3 +373,16 @@ class TestRunStrategies:
             # All mock results should be returned
             assert len(results) == len(results_to_return)
             determines_service.strategies = original_strategies
+
+
+class TestStrategiesOrder:
+    def test_tmdb_title_search_runs_before_tmdb_trending(
+        self, determines_service: DeterminesIMDbTMDBIdsService
+    ):
+        names = [
+            strategy.__class__.__name__ for strategy in determines_service.strategies
+        ]
+        assert "TmdbTitleSearchStrategy" in names
+        assert names.index("TmdbTitleSearchStrategy") < names.index(
+            "TmdbTrendingStrategy"
+        )
