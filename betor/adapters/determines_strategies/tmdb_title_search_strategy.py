@@ -1,4 +1,4 @@
-from typing import Dict, Generator, Optional, Tuple
+from typing import Generator, Optional, Tuple
 
 from betor.entities import RawItem
 from betor.enums import ItemType
@@ -21,21 +21,19 @@ class TmdbTitleSearchStrategy(Strategy):
     SCORE = 100.0
     MIN_SIMILARITY = 0.95
     YEAR_PENALTY_STEP = 0.05
-    UNKNOWN_YEAR_PENALTY = 0.9
+    UNKNOWN_YEAR_PENALTY = 0.5
 
     @classmethod
     def build_queries(cls, raw_item: RawItem) -> Generator[Tuple[str, str], None, None]:
-        """Pares ``(query, language)``, sem repetir a mesma query.
+        """Pares ``(query, language)`` do raw item.
 
         O título traduzido é buscado em ``pt-BR`` e o título original em
-        ``en-US``; quando os dois são iguais vale a primeira ocorrência.
+        ``en-US``; quando os dois são iguais a busca acontece uma vez só.
         """
-        queries: Dict[str, str] = {}
         if raw_item["translated_title"]:
-            queries.setdefault(raw_item["translated_title"], "pt-BR")
-        if raw_item["title"]:
-            queries.setdefault(raw_item["title"], "en-US")
-        yield from queries.items()
+            yield raw_item["translated_title"], "pt-BR"
+        if raw_item["title"] and raw_item["title"] != raw_item["translated_title"]:
+            yield raw_item["title"], "en-US"
 
     @classmethod
     def title_similarity(cls, result: ITMDBSearchItemResponse, query: str) -> float:
@@ -58,8 +56,8 @@ class TmdbTitleSearchStrategy(Strategy):
         e esse ano "a mais" não conta para a penalidade.
 
         Ano ausente no raw item ou no resultado não permite comparar, então vale
-        ``UNKNOWN_YEAR_PENALTY`` (equivalente a 2 anos de diferença), para um
-        candidato de ano exato ganhar o empate.
+        ``UNKNOWN_YEAR_PENALTY`` (``0.5``), para um candidato de ano exato ganhar
+        o empate com folga.
         """
         raw_year = raw_item["year"]
         result_year = result.get("year")

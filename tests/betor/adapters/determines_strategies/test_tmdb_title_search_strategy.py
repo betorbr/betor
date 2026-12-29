@@ -96,10 +96,10 @@ class TestYearPenalty:
             ({"year": 2026}, {"year": 2028}, 0.9),
             ({"year": 2026}, {"year": 2007}, 0.05),
             ({"year": 2026}, {"year": 2000}, 0.0),
-            ({"year": 2026}, {"year": None}, 0.9),
-            ({"year": None}, {"year": 2026}, 0.9),
+            ({"year": 2026}, {"year": None}, 0.5),
+            ({"year": None}, {"year": 2026}, 0.5),
             ({"year": "2026"}, {"year": 2026}, 1.0),
-            ({"year": 2026}, {"year": "nao e ano"}, 0.9),
+            ({"year": 2026}, {"year": "nao e ano"}, 0.5),
         ],
         indirect=["raw_item"],
     )
