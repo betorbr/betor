@@ -6,27 +6,27 @@ generated_by: betor-provider-scan
 
 | Provider | Estado | Atualizado em | Pendências |
 |---|---|---|---|
-| `comando-torrents` | ok | 2026-12-26 | 0 |
-| `bludv` | ok | 2026-12-26 | 0 |
-| `torrent-dos-filmes` | ok | 2026-12-26 | 0 |
+| `comando-torrents` | ok | 2026-12-29 | 0 |
+| `bludv` | ok | 2026-12-29 | 0 |
+| `torrent-dos-filmes` | ok | 2026-12-29 | 0 |
 | `starck-filmes` | ok | 2026-12-29 | 0 |
-| `rede-torrent` | ok | 2026-12-26 | 0 |
-| `sem-torrent` | ok | 2026-12-26 | 0 |
-| `hdrtorrents` | ok | 2026-12-26 | 0 |
+| `rede-torrent` | ok | 2026-12-29 | 0 |
+| `sem-torrent` | ok | 2026-12-29 | 0 |
+| `hdrtorrents` | ok | 2026-12-29 | 0 |
 
 ## comando-torrents
 
 - **Estado**: ok
 - **base_url**: `https://comando1.com`
-- **Atualizado em**: 2026-12-26
+- **Atualizado em**: 2026-12-29
 - **URL final**: `https://comando1.com/`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: Comando Torrents Filmes via Torrent – ComandoTorrents
 - **cf_clearance**: não observado nesta execução (cookie: -; provider: `.comando1.com`)
-- **Listagem (home)**: 28 links, 0 itens
+- **Listagem (home)**: 29 links, 0 itens
 - **Paginação**: `https://comando1.com/page/2/` — 12 links, 0 itens
-- **Busca**: `https://comando1.com/search/matrix/` — 12 links, 0 itens
-- **Busca (página 2)**: `https://comando1.com/search/matrix/page/2/` — 4 links, 0 itens
+- **Busca**: `https://comando1.com/search/luta/` — 12 links, 0 itens
+- **Busca (página 2)**: `https://comando1.com/search/luta/page/2/` — 12 links, 0 itens
 - **Item de amostra**: `https://comando1.com/a-odisseia-torrent-2026-dual-audio-dublado-1080p/`
 - **Campos do item**: `imdb_id`, `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `title`, `translated_title`, `year`
 
@@ -38,7 +38,7 @@ generated_by: betor-provider-scan
 
 - **Estado**: ok
 - **base_url**: `https://bludv4.com`
-- **Atualizado em**: 2026-12-26
+- **Atualizado em**: 2026-12-29
 - **URL final**: `https://bludv4.com/`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: BLUDV FILMES | Baixar Filmes e Séries Torrent Dublados, Animes Torrent
@@ -47,7 +47,7 @@ generated_by: betor-provider-scan
 - **Paginação**: `https://bludv4.com/page/2/` — 7 links, 0 itens
 - **Busca**: `https://bludv4.com/?s=luta` — 7 links, 0 itens
 - **Busca (página 2)**: `https://bludv4.com/page/2/?s=luta` — 7 links, 0 itens
-- **Item de amostra**: `https://bludv4.com/ben-hur-a-serie-1a-temporada-torrent-2026-web-dl-1080p-nacional/`
+- **Item de amostra**: `https://bludv4.com/batman-a-queda-do-morcego-parte-2-a-missao-torrent-2026-web-dl-1080p-dual-audio/`
 - **Campos do item**: `imdb_id`, `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `title`, `translated_title`, `year`
 
 **Pendências**
@@ -58,17 +58,17 @@ generated_by: betor-provider-scan
 
 - **Estado**: ok
 - **base_url**: `https://torrentdosfilmes-v2.xyz/?s`
-- **Atualizado em**: 2026-12-26
+- **Atualizado em**: 2026-12-29
 - **URL final**: `https://torrentdosfilmes-v2.xyz/?s`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: Você pesquisou por - Torrent dos Filmes TorrentDosFilmes - Filmes e Series Via Torrent
 - **cf_clearance**: ok (cookie: `.torrentdosfilmes-v2.xyz`; provider: `.torrentdosfilmes-v2.xyz`)
 - **Listagem (home)**: 8 links, 0 itens
 - **Paginação**: `https://torrentdosfilmes-v2.xyz/page/2/?s` — 8 links, 0 itens
-- **Busca**: `https://torrentdosfilmes-v2.xyz/?s=matrix` — 5 links, 0 itens
-- **Busca (página 2)**: `https://torrentdosfilmes-v2.xyz/page/2/?s=matrix` — 1 links, 0 itens
-- **Item de amostra**: `https://torrentdosfilmes-v2.xyz/dexter-ressurreicao-2a-temporada-torrent-2026-dual-audio-5-1-web-dl-1080p/`
-- **Campos do item**: `imdb_id`, `magnet_uris`, `provider_slug`, `provider_url`, `raw_title`
+- **Busca**: `https://torrentdosfilmes-v2.xyz/?s=luta` — 8 links, 0 itens
+- **Busca (página 2)**: `https://torrentdosfilmes-v2.xyz/page/2/?s=luta` — 8 links, 0 itens
+- **Item de amostra**: `https://torrentdosfilmes-v2.xyz/batman-a-queda-do-morcego-parte-2-torrent-2026-dual-audio-5-1-web-dl-1080p/`
+- **Campos do item**: `imdb_id`, `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `title`, `translated_title`, `year`
 
 **Pendências**
 
@@ -103,16 +103,16 @@ generated_by: betor-provider-scan
 
 - **Estado**: ok
 - **base_url**: `https://redestorrents.com`
-- **Atualizado em**: 2026-12-26
+- **Atualizado em**: 2026-12-29
 - **URL final**: `https://redestorrents.com/`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: Catálogo Torrent – Filmes e Séries em Alta Definição 2026
 - **cf_clearance**: não usa (cookie: -; provider: `-`)
 - **Listagem (home)**: 20 links, 0 itens
 - **Paginação**: `https://redestorrents.com/pagina/2/` — 20 links, 0 itens
-- **Busca**: `https://redestorrents.com/index.php?s=matrix` — 20 links, 0 itens
-- **Busca (página 2)**: `https://redestorrents.com/pagina/2/?s=matrix` — 20 links, 0 itens
-- **Item de amostra**: `https://redestorrents.com/12-encontros-antes-do-natal-torrent-dublado-dual-audio-legendado-download/`
+- **Busca**: `https://redestorrents.com/index.php?s=luta` — 20 links, 0 itens
+- **Busca (página 2)**: `https://redestorrents.com/pagina/2/?s=luta` — 20 links, 0 itens
+- **Item de amostra**: `https://redestorrents.com/aleluia-enquanto-durar-torrent-dublado-dual-audio-legendado-download/`
 - **Campos do item**: `imdb_id`, `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `translated_title`, `year`
 
 **Pendências**
@@ -123,17 +123,17 @@ generated_by: betor-provider-scan
 
 - **Estado**: ok
 - **base_url**: `https://semtorrent.com`
-- **Atualizado em**: 2026-12-26
+- **Atualizado em**: 2026-12-29
 - **URL final**: `https://semtorrent.com/`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: Sem Torrent – Download de Filmes e Séries via Torrent em HD 2026
 - **cf_clearance**: não usa (cookie: -; provider: `-`)
 - **Listagem (home)**: 20 links, 0 itens
 - **Paginação**: `https://semtorrent.com/pagina/2/` — 20 links, 0 itens
-- **Busca**: `https://semtorrent.com/index.php?busca=matrix` — 20 links, 0 itens
-- **Busca (página 2)**: `https://semtorrent.com/pesquisa/matrix/pagina/2/` — 20 links, 0 itens
-- **Item de amostra**: `https://semtorrent.com/desenho/garfield-1a-temporada/`
-- **Campos do item**: `imdb_id`, `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `translated_title`, `year`
+- **Busca**: `https://semtorrent.com/index.php?busca=luta` — 20 links, 0 itens
+- **Busca (página 2)**: `https://semtorrent.com/pesquisa/luta/pagina/2/` — 20 links, 0 itens
+- **Item de amostra**: `https://semtorrent.com/desenho/dragon-ball-super-beerus-1a-temporada/`
+- **Campos do item**: `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `translated_title`, `year`
 
 **Pendências**
 
@@ -143,16 +143,16 @@ generated_by: betor-provider-scan
 
 - **Estado**: ok
 - **base_url**: `https://hdrtorrents.net`
-- **Atualizado em**: 2026-12-26
+- **Atualizado em**: 2026-12-29
 - **URL final**: `https://hdrtorrents.net/`
 - **Resposta**: 200 — Challenge not detected!
 - **Título**: HDR Torrents - Filmes e Séries Torrent em Alta Definição 2026
 - **cf_clearance**: não usa (cookie: -; provider: `-`)
 - **Listagem (home)**: 20 links, 0 itens
 - **Paginação**: `https://hdrtorrents.net/pagina/2/` — 20 links, 0 itens
-- **Busca**: `https://hdrtorrents.net/index.php?busca=matrix` — 20 links, 0 itens
-- **Busca (página 2)**: `https://hdrtorrents.net/pesquisa/matrix/pagina/2/` — 20 links, 0 itens
-- **Item de amostra**: `https://hdrtorrents.net/12-encontros-antes-do-natal-torrent-download/`
+- **Busca**: `https://hdrtorrents.net/index.php?busca=luta` — 20 links, 0 itens
+- **Busca (página 2)**: `https://hdrtorrents.net/pesquisa/luta/pagina/2/` — 20 links, 0 itens
+- **Item de amostra**: `https://hdrtorrents.net/aleluia-enquanto-durar-torrent-download/`
 - **Campos do item**: `languages`, `magnet_uris`, `provider_slug`, `provider_url`, `qualitys`, `raw_title`, `title`, `translated_title`, `year`
 
 **Pendências**
@@ -172,7 +172,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
     {
         "provider": "comando-torrents",
         "base_url": "https://comando1.com",
-        "atualizado_em": "2026-12-26",
+        "atualizado_em": "2026-12-29",
         "url_final": "https://comando1.com/",
         "status_http": 200,
         "mensagem": "Challenge not detected!",
@@ -181,7 +181,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "cf_cookie": [],
         "cf_configurado": ".comando1.com",
         "cf_situacao": "não observado nesta execução",
-        "home_links": 28,
+        "home_links": 29,
         "home_itens": 0,
         "pagina2_url": "https://comando1.com/page/2/",
         "pagina2_links": 12,
@@ -202,19 +202,19 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         ],
         "amostra_faltando": [],
         "home_html_candidatos": null,
-        "busca_qs": "matrix",
-        "busca_url": "https://comando1.com/search/matrix/",
+        "busca_qs": "luta",
+        "busca_url": "https://comando1.com/search/luta/",
         "busca_links": 12,
         "busca_itens": 0,
-        "busca2_url": "https://comando1.com/search/matrix/page/2/",
-        "busca2_links": 4,
+        "busca2_url": "https://comando1.com/search/luta/page/2/",
+        "busca2_links": 12,
         "busca2_itens": 0,
         "pendencias": []
     },
     {
         "provider": "bludv",
         "base_url": "https://bludv4.com",
-        "atualizado_em": "2026-12-26",
+        "atualizado_em": "2026-12-29",
         "url_final": "https://bludv4.com/",
         "status_http": 200,
         "mensagem": "Challenge not detected!",
@@ -228,7 +228,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "pagina2_url": "https://bludv4.com/page/2/",
         "pagina2_links": 7,
         "pagina2_itens": 0,
-        "amostra_url": "https://bludv4.com/ben-hur-a-serie-1a-temporada-torrent-2026-web-dl-1080p-nacional/",
+        "amostra_url": "https://bludv4.com/batman-a-queda-do-morcego-parte-2-a-missao-torrent-2026-web-dl-1080p-dual-audio/",
         "amostra_origem": "home",
         "amostra_campos": [
             "imdb_id",
@@ -256,7 +256,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
     {
         "provider": "torrent-dos-filmes",
         "base_url": "https://torrentdosfilmes-v2.xyz/?s",
-        "atualizado_em": "2026-12-26",
+        "atualizado_em": "2026-12-29",
         "url_final": "https://torrentdosfilmes-v2.xyz/?s",
         "status_http": 200,
         "mensagem": "Challenge not detected!",
@@ -272,23 +272,28 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "pagina2_url": "https://torrentdosfilmes-v2.xyz/page/2/?s",
         "pagina2_links": 8,
         "pagina2_itens": 0,
-        "amostra_url": "https://torrentdosfilmes-v2.xyz/dexter-ressurreicao-2a-temporada-torrent-2026-dual-audio-5-1-web-dl-1080p/",
+        "amostra_url": "https://torrentdosfilmes-v2.xyz/batman-a-queda-do-morcego-parte-2-torrent-2026-dual-audio-5-1-web-dl-1080p/",
         "amostra_origem": "home",
         "amostra_campos": [
             "imdb_id",
+            "languages",
             "magnet_uris",
             "provider_slug",
             "provider_url",
-            "raw_title"
+            "qualitys",
+            "raw_title",
+            "title",
+            "translated_title",
+            "year"
         ],
         "amostra_faltando": [],
         "home_html_candidatos": null,
-        "busca_qs": "matrix",
-        "busca_url": "https://torrentdosfilmes-v2.xyz/?s=matrix",
-        "busca_links": 5,
+        "busca_qs": "luta",
+        "busca_url": "https://torrentdosfilmes-v2.xyz/?s=luta",
+        "busca_links": 8,
         "busca_itens": 0,
-        "busca2_url": "https://torrentdosfilmes-v2.xyz/page/2/?s=matrix",
-        "busca2_links": 1,
+        "busca2_url": "https://torrentdosfilmes-v2.xyz/page/2/?s=luta",
+        "busca2_links": 8,
         "busca2_itens": 0,
         "pendencias": [
             {
@@ -341,7 +346,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
     {
         "provider": "rede-torrent",
         "base_url": "https://redestorrents.com",
-        "atualizado_em": "2026-12-26",
+        "atualizado_em": "2026-12-29",
         "url_final": "https://redestorrents.com/",
         "status_http": 200,
         "mensagem": "Challenge not detected!",
@@ -355,7 +360,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "pagina2_url": "https://redestorrents.com/pagina/2/",
         "pagina2_links": 20,
         "pagina2_itens": 0,
-        "amostra_url": "https://redestorrents.com/12-encontros-antes-do-natal-torrent-dublado-dual-audio-legendado-download/",
+        "amostra_url": "https://redestorrents.com/aleluia-enquanto-durar-torrent-dublado-dual-audio-legendado-download/",
         "amostra_origem": "home",
         "amostra_campos": [
             "imdb_id",
@@ -370,11 +375,11 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         ],
         "amostra_faltando": [],
         "home_html_candidatos": null,
-        "busca_qs": "matrix",
-        "busca_url": "https://redestorrents.com/index.php?s=matrix",
+        "busca_qs": "luta",
+        "busca_url": "https://redestorrents.com/index.php?s=luta",
         "busca_links": 20,
         "busca_itens": 0,
-        "busca2_url": "https://redestorrents.com/pagina/2/?s=matrix",
+        "busca2_url": "https://redestorrents.com/pagina/2/?s=luta",
         "busca2_links": 20,
         "busca2_itens": 0,
         "pendencias": []
@@ -382,7 +387,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
     {
         "provider": "sem-torrent",
         "base_url": "https://semtorrent.com",
-        "atualizado_em": "2026-12-26",
+        "atualizado_em": "2026-12-29",
         "url_final": "https://semtorrent.com/",
         "status_http": 200,
         "mensagem": "Challenge not detected!",
@@ -396,10 +401,9 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "pagina2_url": "https://semtorrent.com/pagina/2/",
         "pagina2_links": 20,
         "pagina2_itens": 0,
-        "amostra_url": "https://semtorrent.com/desenho/garfield-1a-temporada/",
+        "amostra_url": "https://semtorrent.com/desenho/dragon-ball-super-beerus-1a-temporada/",
         "amostra_origem": "home",
         "amostra_campos": [
-            "imdb_id",
             "languages",
             "magnet_uris",
             "provider_slug",
@@ -411,11 +415,11 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         ],
         "amostra_faltando": [],
         "home_html_candidatos": null,
-        "busca_qs": "matrix",
-        "busca_url": "https://semtorrent.com/index.php?busca=matrix",
+        "busca_qs": "luta",
+        "busca_url": "https://semtorrent.com/index.php?busca=luta",
         "busca_links": 20,
         "busca_itens": 0,
-        "busca2_url": "https://semtorrent.com/pesquisa/matrix/pagina/2/",
+        "busca2_url": "https://semtorrent.com/pesquisa/luta/pagina/2/",
         "busca2_links": 20,
         "busca2_itens": 0,
         "pendencias": []
@@ -423,7 +427,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
     {
         "provider": "hdrtorrents",
         "base_url": "https://hdrtorrents.net",
-        "atualizado_em": "2026-12-26",
+        "atualizado_em": "2026-12-29",
         "url_final": "https://hdrtorrents.net/",
         "status_http": 200,
         "mensagem": "Challenge not detected!",
@@ -437,7 +441,7 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         "pagina2_url": "https://hdrtorrents.net/pagina/2/",
         "pagina2_links": 20,
         "pagina2_itens": 0,
-        "amostra_url": "https://hdrtorrents.net/12-encontros-antes-do-natal-torrent-download/",
+        "amostra_url": "https://hdrtorrents.net/aleluia-enquanto-durar-torrent-download/",
         "amostra_origem": "home",
         "amostra_campos": [
             "languages",
@@ -452,11 +456,11 @@ poetry run python .agents/skills/betor-provider-scan/scripts/scan.py
         ],
         "amostra_faltando": [],
         "home_html_candidatos": null,
-        "busca_qs": "matrix",
-        "busca_url": "https://hdrtorrents.net/index.php?busca=matrix",
+        "busca_qs": "luta",
+        "busca_url": "https://hdrtorrents.net/index.php?busca=luta",
         "busca_links": 20,
         "busca_itens": 0,
-        "busca2_url": "https://hdrtorrents.net/pesquisa/matrix/pagina/2/",
+        "busca2_url": "https://hdrtorrents.net/pesquisa/luta/pagina/2/",
         "busca2_links": 20,
         "busca2_itens": 0,
         "pendencias": []
