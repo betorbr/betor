@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List
 from unittest import mock
 
 import pytest
@@ -90,24 +90,66 @@ class TestYearPenalty:
         ("raw_item", "result", "expected"),
         [
             ({"year": 2026}, {"year": 2026}, 1.0),
-            ({"year": 2026}, {"year": 2025}, 0.9),
-            ({"year": 2026}, {"year": 2027}, 0.9),
-            ({"year": 2026}, {"year": 2007}, None),
+            ({"year": 2026}, {"year": 2025}, 0.95),
+            ({"year": 2026}, {"year": 2027}, 0.95),
+            ({"year": 2026}, {"year": 2024}, 0.9),
+            ({"year": 2026}, {"year": 2028}, 0.9),
+            ({"year": 2026}, {"year": 2007}, 0.05),
+            ({"year": 2026}, {"year": 2000}, 0.0),
             ({"year": 2026}, {"year": None}, 0.9),
             ({"year": None}, {"year": 2026}, 0.9),
+            ({"year": "2026"}, {"year": 2026}, 1.0),
+            ({"year": 2026}, {"year": "nao e ano"}, 0.9),
         ],
         indirect=["raw_item"],
     )
-    def test_year_penalty(
+    def test_movie_penalty(
         self,
         raw_item: RawItem,
         result: dict,
-        expected: Optional[float],
+        expected: float,
     ):
-        assert (
-            TmdbTitleSearchStrategy.year_penalty(raw_item, build_search_item(**result))
-            == expected
-        )
+        assert TmdbTitleSearchStrategy.year_penalty(
+            raw_item, build_search_item(**result)
+        ) == pytest.approx(expected)
+
+    @pytest.mark.parametrize(
+        ("raw_item", "result", "expected"),
+        [
+            ({"year": 2010}, {"year": 2008}, 1.0),
+            ({"year": 2008}, {"year": 2008}, 1.0),
+            ({"year": 2010}, {"year": 2012}, 0.9),
+            ({"year": 2026}, {"year": 2008}, 1.0),
+        ],
+        indirect=["raw_item"],
+    )
+    def test_series_ignores_newer_item_years(
+        self,
+        raw_item: RawItem,
+        result: dict,
+        expected: float,
+    ):
+        assert TmdbTitleSearchStrategy.year_penalty(
+            raw_item, build_search_item(media_type="tv", **result)
+        ) == pytest.approx(expected)
+
+    @pytest.mark.parametrize(
+        ("raw_item", "result", "expected"),
+        [
+            ({"year": 2010}, {"year": 2008, "media_type": None}, 0.9),
+            ({"year": 2010}, {"year": 2008, "media_type": "movie"}, 0.9),
+        ],
+        indirect=["raw_item"],
+    )
+    def test_series_rule_does_not_apply_to_other_types(
+        self,
+        raw_item: RawItem,
+        result: dict,
+        expected: float,
+    ):
+        assert TmdbTitleSearchStrategy.year_penalty(
+            raw_item, build_search_item(**result)
+        ) == pytest.approx(expected)
 
 
 class TestCall:
@@ -159,9 +201,30 @@ class TestCall:
         results = await collect(strategy, raw_item)
 
         assert [(r[2], r[3], r[1]) for r in results] == [
-            ("tt34452103", "1451022", 100.0),
-            (None, "1889886", 100.0),
+            ("tt0100001", "670173", pytest.approx(5.0)),
+            ("tt33335181", "1446241", pytest.approx(90.0)),
+            ("tt34452103", "1451022", pytest.approx(100.0)),
+            (None, "1889886", pytest.approx(100.0)),
         ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "raw_item",
+        [{"title": "Medley", "year": 2026}],
+        indirect=["raw_item"],
+    )
+    async def test_far_year_is_penalized_but_not_discarded(
+        self,
+        strategy: TmdbTitleSearchStrategy,
+        itmdb_api: mock.AsyncMock,
+        raw_item: RawItem,
+    ):
+        itmdb_api.search.return_value = [build_search_item(year=2007)]
+
+        results = await collect(strategy, raw_item)
+
+        assert len(results) == 1
+        assert results[0][1] == pytest.approx(5.0)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -180,7 +243,45 @@ class TestCall:
         results = await collect(strategy, raw_item)
 
         assert len(results) == 1
-        assert results[0][1] == pytest.approx(90.0)
+        assert results[0][1] == pytest.approx(95.0)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "raw_item",
+        [{"title": "The Institute", "year": 2026}],
+        indirect=["raw_item"],
+    )
+    async def test_does_not_penalize_a_newer_season_of_an_older_series(
+        self,
+        strategy: TmdbTitleSearchStrategy,
+        itmdb_api: mock.AsyncMock,
+        raw_item: RawItem,
+    ):
+        itmdb_api.search.return_value = [
+            build_search_item(
+                title="The Institute",
+                original_title="The Institute",
+                media_type="tv",
+                year=2025,
+                imdb_id="tt10946316",
+                tmdb_id=253372,
+            ),
+            build_search_item(
+                title="The Institute",
+                original_title="The Institute",
+                media_type="movie",
+                year=2022,
+                imdb_id="tt12985010",
+                tmdb_id=945383,
+            ),
+        ]
+
+        results = await collect(strategy, raw_item)
+
+        assert [(r[2], r[4], r[1]) for r in results] == [
+            ("tt10946316", ItemType.tv, pytest.approx(100.0)),
+            ("tt12985010", ItemType.movie, pytest.approx(80.0)),
+        ]
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
