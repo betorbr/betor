@@ -6,12 +6,20 @@ from betor.external_apis import (
     IMDBIAmIdiotAreYouTooSearchAPIError,
 )
 from betor.types import Scores, StrategyGenerator
-from betor.utils import jaccard_similarity
+from betor.utils import extract_year, jaccard_similarity
 
+from .mixins import YearProximityMixin
 from .strategy import Strategy
 
 
-class ImdbSearchStrategy(Strategy):
+class ImdbSearchStrategy(YearProximityMixin, Strategy):
+    """Resolve o ``imdb_id`` buscando o título na API de busca do IMDb.
+
+    A API devolve ``#YEAR`` junto com o ``#IMDB_ID``, então candidatos que
+    empatam na similaridade do nome (remakes e homônimos) são desempatados pelo
+    ano mais próximo do item, via ``YearProximityMixin``.
+    """
+
     @classmethod
     def build_queries(cls, raw_item: RawItem) -> Generator[str, None, None]:
         if raw_item["title"]:
@@ -40,4 +48,7 @@ class ImdbSearchStrategy(Strategy):
                 )
                 if similarity < 0.95:
                     continue
-                yield self, similarity * 100, item["#IMDB_ID"], None, None
+                year_bonus = self.year_proximity_bonus(
+                    raw_item["year"], extract_year(item.get("#YEAR"))
+                )
+                yield self, similarity * 100 + year_bonus, item["#IMDB_ID"], None, None

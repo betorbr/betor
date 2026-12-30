@@ -17,6 +17,10 @@ class TmdbTitleSearchStrategy(YearPenaltyMixin, Strategy):
     ``translated_title`` (caso do ``starck-filmes``), que hoje dependem apenas
     do scraping do themoviedb.org. A busca do iTMDB devolve ``tmdb_id`` e
     ``imdb_id`` na mesma resposta, então a estratégia emite os dois de uma vez.
+
+    O score é ``SCORE * similaridade * penalidade de ano`` mais o bônus de
+    proximidade de ano (``YearProximityMixin``), que é quem desempata remakes
+    com o mesmo nome e o mesmo tipo (``Ranma1/2`` de 1989 x 2024).
     """
 
     SCORE = 100.0
@@ -76,9 +80,12 @@ class TmdbTitleSearchStrategy(YearPenaltyMixin, Strategy):
                 year_penalty = self.year_penalty(
                     raw_item["year"], result.get("year"), item_type
                 )
+                year_bonus = self.year_proximity_bonus(
+                    raw_item["year"], result.get("year")
+                )
                 yield (
                     self,
-                    self.SCORE * similarity * year_penalty,
+                    self.SCORE * similarity * year_penalty + year_bonus,
                     imdb_id,
                     str(tmdb_id) if tmdb_id else None,
                     item_type,

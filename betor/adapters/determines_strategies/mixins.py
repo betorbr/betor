@@ -3,7 +3,33 @@ from typing import Optional
 from betor.enums import ItemType
 
 
-class YearPenaltyMixin:
+class YearProximityMixin:
+    """Bônus de desempate pelo ano mais próximo do item.
+
+    Estratégias que pontuam por similaridade de nome não separam remakes e
+    homônimos: ``Ranma1/2`` de 2026 casa igualmente com a série de 1989
+    (``tt0096686``) e com a de 2024 (``tt32766897``). O bônus usa a distância
+    real entre os anos (sem a regra de temporada de série, que zera a
+    distância) e vale no máximo ``YEAR_PROXIMITY_BONUS / 2`` (``0.5``), logo
+    nunca alcança 1 ponto: ele só decide quando os candidatos empatam no nome,
+    sem sobrepor nenhuma diferença de 1 ponto ou mais.
+
+    Ano ausente em um dos lados não permite comparar, e o candidato fica sem
+    bônus (``0.0``).
+    """
+
+    YEAR_PROXIMITY_BONUS = 1.0
+
+    @classmethod
+    def year_proximity_bonus(
+        cls, raw_year: Optional[int], result_year: Optional[int]
+    ) -> float:
+        if raw_year is None or result_year is None:
+            return 0.0
+        return cls.YEAR_PROXIMITY_BONUS / (2 + abs(raw_year - result_year))
+
+
+class YearPenaltyMixin(YearProximityMixin):
     """Penalidade de ano aplicada ao score dos candidatos de ID.
 
     O fator começa em ``1.0`` e desconta ``YEAR_PENALTY_STEP`` por ano de
