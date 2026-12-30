@@ -93,7 +93,7 @@ class TestCall:
         results = await collect(strategy, raw_item)
 
         assert [(r[3], r[4], r[1]) for r in results] == [
-            ("1451022", ItemType.movie, pytest.approx(100.0))
+            ("1451022", ItemType.movie, pytest.approx(100.5))
         ]
 
     @pytest.mark.asyncio
@@ -119,9 +119,9 @@ class TestCall:
         results = await collect(strategy, raw_item)
 
         scores = {r[3]: r[1] for r in results}
-        assert scores["670173"] == pytest.approx(5.0)
-        assert scores["1446241"] == pytest.approx(90.0)
-        assert scores["1451022"] == pytest.approx(100.0)
+        assert scores["670173"] == pytest.approx(5.0 + 1 / 21)
+        assert scores["1446241"] == pytest.approx(90.25)
+        assert scores["1451022"] == pytest.approx(100.5)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -150,7 +150,7 @@ class TestCall:
         results = await collect(strategy, raw_item)
 
         assert [(r[3], r[4], r[1]) for r in results] == [
-            ("253372", ItemType.tv, pytest.approx(100.0))
+            ("253372", ItemType.tv, pytest.approx(100.0 + 1 / 3))
         ]
 
     @pytest.mark.asyncio

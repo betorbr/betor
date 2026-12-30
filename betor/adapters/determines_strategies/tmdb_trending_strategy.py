@@ -65,9 +65,10 @@ class TmdbTrendingStrategy(YearPenaltyMixin, Strategy):
                 year_penalty = self.year_penalty(
                     raw_item["year"], result_year, item_type
                 )
+                year_bonus = self.year_proximity_bonus(raw_item["year"], result_year)
                 yield (
                     self,
-                    similarity * 100 * year_penalty,
+                    similarity * 100 * year_penalty + year_bonus,
                     None,
                     str(result.get("id")),
                     item_type,

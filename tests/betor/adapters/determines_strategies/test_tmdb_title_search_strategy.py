@@ -105,7 +105,7 @@ class TestCall:
         assert len(results) == 1
         assert results[0] == (
             strategy,
-            100.0,
+            pytest.approx(100.5),  # 100 de similaridade + bônus de ano exato
             "tt34452103",
             "1451022",
             ItemType.movie,
@@ -134,11 +134,55 @@ class TestCall:
         results = await collect(strategy, raw_item)
 
         assert [(r[2], r[3], r[1]) for r in results] == [
-            ("tt0100001", "670173", pytest.approx(5.0)),
-            ("tt33335181", "1446241", pytest.approx(90.0)),
-            ("tt34452103", "1451022", pytest.approx(100.0)),
-            (None, "1889886", pytest.approx(100.0)),
+            ("tt0100001", "670173", pytest.approx(5.0 + 1 / 21)),
+            ("tt33335181", "1446241", pytest.approx(90.25)),
+            ("tt34452103", "1451022", pytest.approx(100.5)),
+            (None, "1889886", pytest.approx(100.5)),
         ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "raw_item",
+        [{"title": "らんま1/2", "translated_title": None, "year": 2026}],
+        indirect=["raw_item"],
+    )
+    async def test_breaks_name_tie_by_closest_year(
+        self,
+        strategy: TmdbTitleSearchStrategy,
+        itmdb_api: mock.AsyncMock,
+        raw_item: RawItem,
+    ):
+        """Caso Ranma1/2: remake e original têm o mesmo nome e o mesmo tipo.
+
+        As duas séries empatam na similaridade (1.0) e a regra de temporada zera
+        a distância de ano para série, então quem decide é o bônus de
+        proximidade: 2024 (2 anos) ganha de 1989 (37 anos).
+        """
+        itmdb_api.search.return_value = [
+            build_search_item(
+                title="Ranma ½",
+                original_title="らんま1/2",
+                media_type="tv",
+                year=1989,
+                imdb_id="tt0096686",
+                tmdb_id=57706,
+            ),
+            build_search_item(
+                title="Ranma1/2",
+                original_title="らんま1/2",
+                media_type="tv",
+                year=2024,
+                imdb_id="tt32766897",
+                tmdb_id=259140,
+            ),
+        ]
+
+        results = await collect(strategy, raw_item)
+
+        scores = {r[2]: r[1] for r in results}
+        assert scores["tt0096686"] == pytest.approx(100.0 + 1 / 39)
+        assert scores["tt32766897"] == pytest.approx(100.0 + 1 / 4)
+        assert scores["tt32766897"] > scores["tt0096686"]
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -157,7 +201,7 @@ class TestCall:
         results = await collect(strategy, raw_item)
 
         assert len(results) == 1
-        assert results[0][1] == pytest.approx(5.0)
+        assert results[0][1] == pytest.approx(5.0 + 1 / 21)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -176,7 +220,7 @@ class TestCall:
         results = await collect(strategy, raw_item)
 
         assert len(results) == 1
-        assert results[0][1] == pytest.approx(95.0)
+        assert results[0][1] == pytest.approx(95.0 + 1 / 3)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -212,8 +256,8 @@ class TestCall:
         results = await collect(strategy, raw_item)
 
         assert [(r[2], r[4], r[1]) for r in results] == [
-            ("tt10946316", ItemType.tv, pytest.approx(100.0)),
-            ("tt12985010", ItemType.movie, pytest.approx(80.0)),
+            ("tt10946316", ItemType.tv, pytest.approx(100.0 + 1 / 3)),
+            ("tt12985010", ItemType.movie, pytest.approx(80.0 + 1 / 6)),
         ]
 
     @pytest.mark.asyncio
@@ -314,7 +358,7 @@ class TestCall:
             mock.call("O Instituto", "en-US"),
         ]
         assert len(results) == 1
-        assert results[0][1] == 100.0
+        assert results[0][1] == pytest.approx(100.5)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
